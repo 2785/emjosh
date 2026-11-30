@@ -37,10 +37,12 @@ describe('createProviderEnvResolver', () => {
 
   it('adds the account’s environment over the settings, and creates its home folder', async () => {
     const { resolve, home } = setup();
-    expect(await resolve('claude', 'work')).toEqual({
+    expect(await resolve('claude', 'work')).toMatchObject({
       FROM_SETTINGS: 'yes',
       EXTRA: '1',
       CLAUDE_CONFIG_DIR: home,
+      // A login account doesn't inherit a cloud setup from the shell.
+      CLAUDE_CODE_USE_VERTEX: '0',
     });
     expect(existsSync(home)).toBe(true);
   });

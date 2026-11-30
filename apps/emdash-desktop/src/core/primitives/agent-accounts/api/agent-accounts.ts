@@ -77,8 +77,37 @@ export function agentAccountEnv(
   home?: string
 ): Record<string, string> {
   if (!accountId) return {};
-  const env = accounts?.[providerId]?.find((account) => account.id === accountId)?.env ?? {};
+  const account = accounts?.[providerId]?.find((candidate) => candidate.id === accountId);
+  if (!account) return {};
+  const env = { ...loginIsolationEnv(providerId, account), ...account.env };
   return home ? expandHomeInEnv(env, home) : env;
+}
+
+/**
+ * Variables that make an agent sign in some other way than through its login folder. An account
+ * with its own home folder is a login account, so these are blanked for it: otherwise a cloud or
+ * API-key setup inherited from the user's shell (a work Vertex, say) silently overrides the login
+ * the account was made for. An account that sets one of them itself keeps its own value.
+ */
+const LOGIN_OVERRIDES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  claude: {
+    CLAUDE_CODE_USE_VERTEX: '0',
+    CLAUDE_CODE_USE_BEDROCK: '0',
+    ANTHROPIC_API_KEY: '',
+    ANTHROPIC_AUTH_TOKEN: '',
+    ANTHROPIC_BASE_URL: '',
+    ANTHROPIC_MODEL: '',
+    ANTHROPIC_SMALL_FAST_MODEL: '',
+    ANTHROPIC_DEFAULT_OPUS_MODEL: '',
+    ANTHROPIC_DEFAULT_SONNET_MODEL: '',
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: '',
+  },
+};
+
+function loginIsolationEnv(providerId: string, account: AgentAccount): Record<string, string> {
+  const homeVar = agentHomeEnvVar(providerId);
+  if (!homeVar || !account.env[homeVar]) return {};
+  return { ...LOGIN_OVERRIDES[providerId] };
 }
 
 /** The command that logs an agent in, for the agents whose CLI has one. */

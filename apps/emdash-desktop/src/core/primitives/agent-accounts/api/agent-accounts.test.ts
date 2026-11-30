@@ -30,9 +30,10 @@ describe('agent accounts', () => {
   });
 
   it('gives an account’s environment, and none without one or for an unknown one', () => {
-    expect(agentAccountEnv(accounts, 'claude', 'work')).toEqual({
+    expect(agentAccountEnv(accounts, 'claude', 'work')).toMatchObject({
       CLAUDE_CONFIG_DIR: '/home/me/.claude-work',
     });
+    expect(agentAccountEnv(accounts, 'claude', 'api')).toEqual({ ANTHROPIC_API_KEY: 'k' });
     expect(agentAccountEnv(accounts, 'claude', undefined)).toEqual({});
     expect(agentAccountEnv(accounts, 'claude', 'gone')).toEqual({});
   });
@@ -86,7 +87,7 @@ describe('agent accounts', () => {
         'w',
         '/Users/me'
       )
-    ).toEqual({ CLAUDE_CONFIG_DIR: '/Users/me/.claude-w' });
+    ).toMatchObject({ CLAUDE_CONFIG_DIR: '/Users/me/.claude-w' });
   });
 
   it('builds the login command for an account, for POSIX shells and PowerShell', () => {
@@ -103,5 +104,30 @@ describe('agent accounts', () => {
     );
     expect(accountLoginCommand('antigravity', account)).toBeUndefined();
     expect(accountLoginCommand('claude', { ...account, env: {} })).toBeUndefined();
+  });
+
+  it('blanks inherited cloud and API-key settings for a login account, unless it sets them', () => {
+    const login = agentAccountEnv(accounts, 'claude', 'work');
+    expect(login).toMatchObject({
+      CLAUDE_CODE_USE_VERTEX: '0',
+      CLAUDE_CODE_USE_BEDROCK: '0',
+      ANTHROPIC_API_KEY: '',
+      ANTHROPIC_BASE_URL: '',
+    });
+
+    const vertex: AgentAccounts = {
+      claude: [
+        {
+          id: 'v',
+          name: 'V',
+          env: { CLAUDE_CONFIG_DIR: '/x', CLAUDE_CODE_USE_VERTEX: '1' },
+        },
+      ],
+    };
+    expect(agentAccountEnv(vertex, 'claude', 'v')).toMatchObject({ CLAUDE_CODE_USE_VERTEX: '1' });
+
+    // Agents without a table, and accounts without a home folder, add nothing of their own.
+    const other: AgentAccounts = { codex: [{ id: 'c', name: 'C', env: { CODEX_HOME: '/c' } }] };
+    expect(agentAccountEnv(other, 'codex', 'c')).toEqual({ CODEX_HOME: '/c' });
   });
 });

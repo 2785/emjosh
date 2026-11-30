@@ -17,6 +17,8 @@ Upstream Emdash changes are not listed.
   conversations only).
   Chats started by an agent (`create_workspace`, `send_to_workspace`) now also run with the agent's
   own environment settings, which they ignored before.
+  A Claude account with its own login folder blanks any Vertex, Bedrock or API-key setup inherited
+  from your shell, so a work Vertex setup can't override a personal login.
 
 - `send_to_workspace`, `update_workspace_settings`, `stop_workspace`, `add_workspace_agent` and
   `pin_workspaces` no longer report success when the app refused the request. A message to a
