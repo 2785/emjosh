@@ -99,6 +99,9 @@ describe('Markdown table overflow', () => {
       ].join('\n')
     );
     await waitForFontMeasurement(context);
+    // Wide tables wrap by default; this one is checked with wrapping turned off.
+    host.querySelector<HTMLButtonElement>('button[aria-label="Stop wrapping"]')!.click();
+    await nextPaint();
 
     const table = host.querySelector('table');
     const scrollViewport = table?.parentElement;
@@ -132,14 +135,10 @@ describe('Markdown table overflow', () => {
     '| Hummingbird | Forests, gardens, and meadows | Nectar and insects | Can hover and fly backward | Exceptionally rapid wingbeats |',
   ].join('\n');
 
-  it('wraps cells within the width when Wrap is on, reserving exactly the wrapped height', async () => {
+  it('wraps a wide table by default, reserving exactly the wrapped height, and can turn wrapping off and on', async () => {
     const { host, context } = mountTable(BIRDS);
     await waitForFontMeasurement(context);
-    const wrap = host.querySelector<HTMLButtonElement>('button[aria-label="Wrap cells"]');
-    expect(wrap).not.toBeNull();
-
-    wrap!.click();
-    await nextPaint();
+    expect(host.querySelector('button[aria-label="Wrap cells"]')).toBeNull();
 
     const table = host.querySelector('table')!;
     const scrollViewport = table.parentElement!;
@@ -156,6 +155,11 @@ describe('Markdown table overflow', () => {
     await nextPaint();
     const unwrapped = host.querySelector('table')!.parentElement!;
     expect(unwrapped.scrollWidth).toBeGreaterThan(unwrapped.clientWidth);
+
+    host.querySelector<HTMLButtonElement>('button[aria-label="Wrap cells"]')!.click();
+    await nextPaint();
+    const rewrapped = host.querySelector('table')!.parentElement!;
+    expect(rewrapped.scrollWidth).toBe(rewrapped.clientWidth);
   });
 
   it('offers no Wrap button for a table that already fits', async () => {

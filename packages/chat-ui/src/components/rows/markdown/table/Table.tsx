@@ -23,7 +23,7 @@ import { createClipboard } from '@components/primitives/use-clipboard';
 import type { TableLaidOut } from '@core/layout/layout-types';
 import { blocksToHtml, blocksToMarkdown } from '@core/markdown/serialize-blocks';
 import { For, Show } from 'solid-js';
-import { tableWrapKey } from './wrap-key';
+import { tableNoWrapKey } from './wrap-key';
 import { tableScroll, tdCell, tdCellLastRow, thCell, wrappingCell } from './table-visual.css';
 import { pchatTable } from './table.css';
 import {
@@ -63,7 +63,7 @@ export function Table(props: TableProps) {
             aria-label={props.block.wrap ? 'Stop wrapping' : 'Wrap cells'}
             aria-pressed={props.block.wrap}
             title={props.block.wrap ? 'Stop wrapping' : 'Wrap cells'}
-            onClick={() => viewState?.().toggleCollapsed(tableWrapKey(props.block.id))}
+            onClick={() => viewState?.().toggleCollapsed(tableNoWrapKey(props.block.id))}
           >
             <IconWrapText />
           </button>

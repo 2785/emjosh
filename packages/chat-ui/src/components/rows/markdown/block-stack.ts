@@ -12,7 +12,7 @@ import type {
 } from '@core/markdown/document';
 import { collapse } from '@core/spacing';
 import { BLOCK_REGISTRY } from './block-registry';
-import { tableWrapKey } from './table/wrap-key';
+import { tableNoWrapKey } from './table/wrap-key';
 
 // ── Per-block memo ────────────────────────────────────────────────────────────
 //
@@ -24,7 +24,7 @@ const blockMemo = new WeakMap<Block, { fingerprint: string; result: Measured<Blo
 
 export function measureBlockCached(block: Block, ctx: MeasureCtx): Measured<BlockLeafLayout> {
   const fingerprint = `${ctx.measureEpoch ?? 0}|${ctx.width}|${ctx.isCollapsed(block.id)}|${
-    block.kind === 'table' && ctx.isCollapsed(tableWrapKey(block.id))
+    block.kind === 'table' && ctx.isCollapsed(tableNoWrapKey(block.id))
   }`;
   const cached = blockMemo.get(block);
   if (cached?.fingerprint === fingerprint) return cached.result;
