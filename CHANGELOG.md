@@ -3,6 +3,15 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.42 — 2026-11-30
+
+- Workspaces running under a non-default agent account get a coloured dot in the sidebar (one per
+  account, with a tooltip such as "Claude: personal"). Each account has its own stable colour,
+  which also shows next to it in Settings, Agents, Accounts and in the new-workspace account picker.
+  Workspaces on default logins show nothing.
+  Hovering any account dot says which account it is and that usage bills to that login. The
+  account picker shows the chosen account's name (it showed a raw `__default__`).
+
 ## 0.1.40 — 2026-11-30
 
 - Agent accounts, so usage bills to the login you pick. An agent can have several accounts

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  accountColor,
   accountLoginCommand,
+  accountsInUse,
   agentAccountEnv,
   ambientEnvOverrides,
   claudeVertexEnv,
@@ -143,5 +145,26 @@ describe('agent accounts', () => {
       CLOUD_ML_REGION: 'us-east5',
     });
     expect(withClaudeVertex(on, null)).toEqual({ FOO: 'bar' });
+  });
+
+  it('gives an account the same colour every time, from a fixed palette', () => {
+    expect(accountColor('claude', 'work')).toBe(accountColor('claude', 'work'));
+    expect(accountColor('claude', 'work')).toMatch(/^#[0-9a-f]{6}$/);
+    const colours = new Set(
+      ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((id) => accountColor('claude', id))
+    );
+    expect(colours.size).toBeGreaterThan(3);
+  });
+
+  it('collects the accounts in use by agent, once each, skipping the default login', () => {
+    expect(
+      accountsInUse([
+        { providerId: 'claude', accountId: 'work' },
+        { providerId: 'claude', accountId: 'work' },
+        { providerId: 'claude' },
+        { providerId: 'codex', accountId: 'me' },
+        { providerId: 'claude', accountId: null },
+      ])
+    ).toEqual({ claude: ['work'], codex: ['me'] });
   });
 });

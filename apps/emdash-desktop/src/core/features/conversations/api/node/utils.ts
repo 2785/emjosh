@@ -32,6 +32,7 @@ export function mapConversationRowToConversation(row: ConversationRow): Conversa
     sessionId: row.providerSessionId ?? undefined,
     model: config?.type === 'pty' ? config.model : undefined,
     options: config?.type === 'acp' ? config.options : undefined,
+    accountId: config?.type === 'acp' ? config.accountId : undefined,
     initialQueue: initialQueueFromRow(row),
     lastInteractedAt: row.lastSessionActivityAt ?? null,
     isInitialConversation: row.isInitialConversation,

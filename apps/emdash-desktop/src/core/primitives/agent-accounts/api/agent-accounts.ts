@@ -198,3 +198,35 @@ export function newAgentAccount(input: {
   const home = `${input.homeRoot.replace(/[\\/]+$/, '')}/${input.providerId}/${id}`;
   return { id, name, env: { ...(homeVar ? { [homeVar]: home } : {}), ...input.env } };
 }
+
+/** Distinct, readable on light and dark: the dot colours accounts get. */
+const ACCOUNT_COLORS = [
+  '#e5484d', // red
+  '#f76b15', // orange
+  '#e0a100', // amber
+  '#30a46c', // green
+  '#12a594', // teal
+  '#3e63dd', // blue
+  '#8e4ec6', // purple
+  '#d6409f', // pink
+] as const;
+
+/** A stable colour for an account, so the same account is the same dot everywhere. */
+export function accountColor(providerId: string, accountId: string): string {
+  let hash = 0;
+  for (const char of `${providerId}:${accountId}`) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return ACCOUNT_COLORS[hash % ACCOUNT_COLORS.length]!;
+}
+
+/** Account ids in use by agent: `{ claude: ['work'] }` from conversations' (provider, account) pairs. */
+export function accountsInUse(
+  pairs: Iterable<{ providerId: string; accountId?: string | null }>
+): Record<string, string[]> {
+  const result: Record<string, string[]> = {};
+  for (const { providerId, accountId } of pairs) {
+    if (!accountId) continue;
+    const list = (result[providerId] ??= []);
+    if (!list.includes(accountId)) list.push(accountId);
+  }
+  return result;
+}

@@ -29,6 +29,8 @@ export type Conversation = {
   sessionId?: string;
   /** Explicit selections keyed by provider-native ACP config ID. */
   options?: Record<string, string | boolean>;
+  /** The agent account (see agent-accounts) an ACP chat runs under; absent for the default login. */
+  accountId?: string;
   /** Model to pass to the TUI CLI. Absent or empty string means use the CLI default. */
   model?: string;
   /** Initial queued prompts to deliver on first ACP spawn. Only present before sessionId is set. */
