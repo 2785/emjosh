@@ -535,6 +535,7 @@ function AccountSelect({
   const { value: accounts } = useAppSettingsKey('agentAccounts');
   const list = provider ? (accounts?.[provider] ?? []) : [];
   if (list.length === 0) return null;
+  const selected = list.find((account) => account.id === value);
   return (
     <div className="flex items-center gap-2">
       <Field.Label>Account</Field.Label>
@@ -544,14 +545,31 @@ function AccountSelect({
         onValueChange={(next) => onChange(next === DEFAULT_ACCOUNT ? null : next)}
       >
         <Select.Trigger className="w-auto shrink-0 gap-2 [&>span]:line-clamp-none">
-          <Select.Value />
+          <Select.Value>
+            <span className="flex items-center gap-1.5">
+              {selected && provider && (
+                <AccountDot
+                  providerId={provider}
+                  accountId={selected.id}
+                  label={accountDotLabel(selected.name)}
+                />
+              )}
+              {selected?.name ?? 'Default login'}
+            </span>
+          </Select.Value>
         </Select.Trigger>
         <Select.Content className="min-w-max">
           <Select.Item value={DEFAULT_ACCOUNT}>Default login</Select.Item>
           {list.map((account) => (
             <Select.Item key={account.id} value={account.id}>
               <span className="flex items-center gap-1.5">
-                {provider && <AccountDot providerId={provider} accountId={account.id} />}
+                {provider && (
+                  <AccountDot
+                    providerId={provider}
+                    accountId={account.id}
+                    label={accountDotLabel(account.name)}
+                  />
+                )}
                 {account.name}
               </span>
             </Select.Item>
@@ -566,3 +584,6 @@ function AccountSelect({
 }
 
 const DEFAULT_ACCOUNT = '__default__';
+
+const accountDotLabel = (name: string) =>
+  `Account “${name}”: this workspace's usage bills to this login. The same colour marks it in the sidebar.`;

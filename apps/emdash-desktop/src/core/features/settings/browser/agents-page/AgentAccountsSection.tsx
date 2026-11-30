@@ -42,7 +42,11 @@ function AccountRow({
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 truncate text-sm font-medium text-foreground">
-            <AccountDot providerId={agent.id} accountId={account.id} />
+            <AccountDot
+              providerId={agent.id}
+              accountId={account.id}
+              label={`${agent.name} account “${account.name}”: workspaces on it bill to this login. The same colour marks them in the sidebar.`}
+            />
             {account.name}
           </div>
           <div className="truncate font-mono text-xs text-foreground-muted">

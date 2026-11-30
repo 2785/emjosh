@@ -41,7 +41,7 @@ export const SidebarTaskAccountDots = observer(function SidebarTaskAccountDots({
     ids.map((accountId) => {
       const account = settings?.[providerId]?.find((candidate) => candidate.id === accountId);
       const agent = agents?.find((candidate) => candidate.id === providerId)?.name ?? providerId;
-      return { providerId, accountId, label: `${agent}: ${account?.name ?? accountId}` };
+      return { providerId, accountId, label: `${agent} account: ${account?.name ?? accountId}` };
     })
   );
   if (entries.length === 0) return null;
@@ -66,7 +66,11 @@ export const SidebarTaskAccountDots = observer(function SidebarTaskAccountDots({
           />
         ))}
       </Tooltip.Trigger>
-      <Tooltip.Content>{label}</Tooltip.Content>
+      <Tooltip.Content>
+        {label}
+        <br />
+        This workspace's usage bills to that login, not your default one.
+      </Tooltip.Content>
     </Tooltip.Root>
   );
 });
