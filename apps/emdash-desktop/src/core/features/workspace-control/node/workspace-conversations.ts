@@ -15,6 +15,8 @@ export type WorkspaceConversationsDeps = {
   /** A workspace's conversations, oldest first. */
   taskConversations(taskId: string): Promise<TaskConversation[]>;
   projectIdOf(taskId: string): Promise<string | null>;
+  /** Starts a chat's agent session (resuming it) when it isn't running; throws on failure. */
+  startSession?(conversationId: string): Promise<void>;
 };
 
 export type PromptPlacement = 'auto' | 'queue' | 'steer' | 'interrupt';
@@ -37,6 +39,9 @@ export type ConversationSettings = {
   conversationId: string;
   provider: string;
   title: string;
+  /** False when the chat's agent session is not running, so its options can't be listed. */
+  running: boolean;
+  note?: string;
   options: {
     id: string;
     name: string;
@@ -80,6 +85,8 @@ export class WorkspaceConversations {
   }> {
     const [conversation] = await this.select(taskId, input.conversationId);
     if (!conversation) throw new Error('This workspace has no agent chat.');
+    // Options live in the running session, so a closed chat is started (resumed) first.
+    await this.deps.startSession?.(conversation.id);
     const known = await this.settingsOf(conversation);
     const applied: string[] = [];
     const failed: { id: string; error: string }[] = [];
@@ -100,19 +107,18 @@ export class WorkspaceConversations {
         continue;
       }
       try {
-        const result = (await this.deps.appApi.call('conversations.acp.setOption', {
+        await this.call('conversations.acp.setOption', {
           conversationId: conversation.id,
           configId: id,
           value,
-        })) as { success?: boolean; error?: unknown };
-        if (result?.success === false) throw new Error(JSON.stringify(result.error));
+        });
         applied.push(id);
       } catch (error) {
         failed.push({ id, error: error instanceof Error ? error.message : String(error) });
       }
     }
     if (input.saveAsDefault && applied.length > 0) {
-      await this.deps.appApi.call('conversations.providerSettings.patch', {
+      await this.call('conversations.providerSettings.patch', {
         host: LOCAL_HOST,
         providerId: conversation.provider,
         patch: {
@@ -132,7 +138,9 @@ export class WorkspaceConversations {
     if (!text) throw new Error('The message is empty.');
     const [conversation] = await this.select(taskId, input.conversationId);
     if (!conversation) throw new Error('This workspace has no agent chat.');
-    await this.deps.appApi.call('conversations.acp.sendPrompt', {
+    // A closed chat is started first; the message then waits behind a running turn or goes in.
+    await this.deps.startSession?.(conversation.id);
+    await this.call('conversations.acp.sendPrompt', {
       conversationId: conversation.id,
       promptId: randomUUID(),
       prompt: { text },
@@ -143,12 +151,14 @@ export class WorkspaceConversations {
 
   async stop(taskId: string, conversationId?: string): Promise<{ stopped: string[] }> {
     const conversations = await this.select(taskId, conversationId, { all: !conversationId });
+    const stopped: string[] = [];
     for (const conversation of conversations) {
-      await this.deps.appApi.call('conversations.acp.cancelTurn', {
-        conversationId: conversation.id,
-      });
+      // Only a running session has a turn to stop.
+      if (!(await this.isRunning(conversation.id))) continue;
+      await this.call('conversations.acp.cancelTurn', { conversationId: conversation.id });
+      stopped.push(conversation.id);
     }
-    return { stopped: conversations.map((conversation) => conversation.id) };
+    return { stopped };
   }
 
   /** Starts another agent chat in a workspace, like the new-chat button. */
@@ -171,7 +181,7 @@ export class WorkspaceConversations {
     const options = { ...preferences?.acp?.options, ...input.options };
     const conversationId = randomUUID();
     const prompt = input.prompt?.trim();
-    await this.deps.appApi.call('conversations.createConversation', {
+    await this.call('conversations.createConversation', {
       id: conversationId,
       projectId,
       taskId,
@@ -182,21 +192,14 @@ export class WorkspaceConversations {
       ...(prompt && { initialQueue: [{ text: prompt }] }),
       initialSize: { cols: 120, rows: 30 },
     });
-    await this.deps.appApi.call('conversations.acp.startSession', {
-      conversationId,
-      mode: 'fresh',
-    });
+    await this.call('conversations.acp.startSession', { conversationId, mode: 'fresh' });
     return { conversationId, provider: input.provider };
   }
 
   async setPinned(taskId: string, pinned: boolean): Promise<{ pinned: boolean }> {
     const projectId = await this.deps.projectIdOf(taskId);
     if (!projectId) throw new Error('Unknown workspace.');
-    await this.deps.appApi.call(
-      'tasks.taskList.setPinned',
-      { taskId, isPinned: pinned },
-      { projectId }
-    );
+    await this.call('tasks.taskList.setPinned', { taskId, isPinned: pinned }, { projectId });
     return { pinned };
   }
 
@@ -217,6 +220,32 @@ export class WorkspaceConversations {
     return latest ? [latest] : [];
   }
 
+  /** An app API call whose `{ success: false }` answer becomes an error instead of passing as done. */
+  private async call(path: string, input: unknown, key?: unknown): Promise<unknown> {
+    const result = (await this.deps.appApi.call(
+      path,
+      input,
+      ...(key === undefined ? [] : [key])
+    )) as { success?: boolean; error?: { type?: string; message?: string } } | undefined;
+    if (result && typeof result === 'object' && result.success === false) {
+      const { type, message } = result.error ?? {};
+      const reason = [type, message].filter(Boolean).join(': ') || 'unknown error';
+      throw new Error(`${path} failed: ${reason}`);
+    }
+    return result;
+  }
+
+  private async isRunning(conversationId: string): Promise<boolean> {
+    try {
+      const state = (await this.deps.appApi.read('conversations.acp.session.state', {
+        conversationId,
+      })) as { lifecycle?: string } | undefined;
+      return state?.lifecycle !== undefined && state.lifecycle !== 'closed';
+    } catch {
+      return false;
+    }
+  }
+
   private async settingsOf(conversation: TaskConversation): Promise<ConversationSettings> {
     let config: SessionConfig | undefined;
     try {
@@ -226,10 +255,15 @@ export class WorkspaceConversations {
     } catch {
       config = undefined;
     }
+    const running = (config?.options?.length ?? 0) > 0;
     return {
       conversationId: conversation.id,
       provider: conversation.provider,
       title: conversation.title,
+      running,
+      ...(!running && {
+        note: 'The chat is not running, so its options are not listed; update_workspace_settings starts it first.',
+      }),
       options: (config?.options ?? []).map((option) => ({
         id: option.id,
         name: option.name ?? option.id,

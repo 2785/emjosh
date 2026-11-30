@@ -33,22 +33,27 @@ const config = {
   ],
 };
 
-function setup() {
+function setup(options: { running?: boolean; failing?: string } = {}) {
+  const { running = true, failing } = options;
   const call = vi.fn(async (path: string, _input?: unknown, _key?: unknown) => {
+    if (path === failing) return { success: false, error: { type: 'conversation_not_found' } };
     if (path === 'conversations.acp.setOption') return { success: true, data: {} };
     return undefined;
   });
-  const read = vi.fn(async (path: string, _key?: unknown) =>
-    path === 'conversations.acp.session.config'
-      ? config
-      : { acp: { options: { mode: 'bypass', model: 'sonnet' } } }
-  );
+  const read = vi.fn(async (path: string, _key?: unknown) => {
+    if (path === 'conversations.acp.session.config') return running ? config : { options: [] };
+    if (path === 'conversations.acp.session.state')
+      return { lifecycle: running ? 'ready' : 'closed' };
+    return { acp: { options: { mode: 'bypass', model: 'sonnet' } } };
+  });
+  const startSession = vi.fn(async (_conversationId: string) => {});
   const conversations = new WorkspaceConversations({
     appApi: { call, read } as unknown as AppApi,
+    startSession,
     taskConversations: async () => chats,
     projectIdOf: async (taskId) => (taskId === 't1' ? 'p1' : null),
   });
-  return { conversations, call, read };
+  return { conversations, call, read, startSession };
 }
 
 describe('WorkspaceConversations', () => {
@@ -164,6 +169,38 @@ describe('WorkspaceConversations', () => {
       conversationId: added.conversationId,
       mode: 'fresh',
     });
+  });
+
+  it('starts a closed chat before changing its settings or sending to it', async () => {
+    const { conversations, startSession } = setup({ running: false });
+    await conversations.updateSettings('t1', { options: { model: 'opus' } });
+    await conversations.send('t1', { message: 'hi' });
+    expect(startSession).toHaveBeenCalledTimes(2);
+    expect(startSession).toHaveBeenCalledWith('c2');
+  });
+
+  it('says a closed chat is not running when listing its options', async () => {
+    const { conversations } = setup({ running: false });
+    const [chat] = await conversations.settings('t1', 'c1');
+    expect(chat).toMatchObject({ running: false, options: [] });
+    expect(chat!.note).toContain('not running');
+  });
+
+  it('reports a failed app call as an error instead of success', async () => {
+    const { conversations } = setup({ failing: 'conversations.acp.sendPrompt' });
+    await expect(conversations.send('t1', { message: 'hi' })).rejects.toThrow(
+      'conversations.acp.sendPrompt failed: conversation_not_found'
+    );
+    const failed = setup({ failing: 'conversations.acp.setOption' });
+    const result = await failed.conversations.updateSettings('t1', { options: { model: 'opus' } });
+    expect(result.applied).toEqual([]);
+    expect(result.failed[0]!.error).toContain('conversation_not_found');
+  });
+
+  it('only stops chats that are running', async () => {
+    const { conversations, call } = setup({ running: false });
+    expect(await conversations.stop('t1')).toEqual({ stopped: [] });
+    expect(call).not.toHaveBeenCalled();
   });
 
   it('pins a workspace through its project’s task list', async () => {
