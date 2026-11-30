@@ -4,7 +4,7 @@ import type { TableLeafLayout } from '@core/layout/layout-types';
 import type { TableBlock } from '@core/markdown/document';
 import { layoutTable } from './layout';
 import { Table } from './Table';
-import { tableWrapKey } from './wrap-key';
+import { tableNoWrapKey } from './wrap-key';
 
 export const tableBlockDef = defineBlock<TableBlock, TableLeafLayout>({
   kind: 'table',
@@ -16,7 +16,7 @@ export const tableBlockDef = defineBlock<TableBlock, TableLeafLayout>({
       0,
       ctx.width,
       ctx.theme.fonts,
-      ctx.isCollapsed(tableWrapKey(block.id))
+      !ctx.isCollapsed(tableNoWrapKey(block.id))
     );
     const layout: TableLeafLayout = { ...laid, raw: block };
     return { height: laid.height, width: laid.contentWidth, layout };

@@ -3,6 +3,12 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.39 — 2026-11-30
+
+- Tables in chat wrap their cells by default when they're wider than the chat, instead of scrolling
+  sideways until you press *Wrap*. The button is now *Stop wrapping* (and back to *Wrap cells*) for
+  the tables where you'd rather scroll. Tables that already fit are unchanged.
+
 ## 0.1.38 — 2026-11-27
 
 - A reinstall or update now clears a recorded crash loop. The crash-loop guard keeps its count
