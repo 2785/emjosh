@@ -1,5 +1,3 @@
-import { mkdir } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import type { RuntimeBroker } from '@emdash/core/services/runtime-broker/api';
 import type { Scope } from '@emdash/shared/concurrency';
 import type { Logger } from '@emdash/shared/logger';
@@ -25,6 +23,10 @@ import {
 } from '@core/features/browser/node/wire-controller';
 import { createCatalogWireController } from '@core/features/catalog/node/wire-controller';
 import type { CompensationRunner } from '@core/features/conversations/node/createConversation';
+import {
+  createProviderEnvResolver,
+  resolveAccountEnv,
+} from '@core/features/conversations/node/provider-env';
 import { createConversationsWireController } from '@core/features/conversations/node/wire-controller';
 import {
   createDevPerfWireController,
@@ -102,11 +104,6 @@ import {
 import { WorkspaceMutationService } from '@core/features/workspaces/node/workspace-mutation-service';
 import type { SshServiceHandle } from '@core/manifests/node/ssh-service-handle';
 import { desktopDomainContracts } from '@core/manifests/shared/domain-contracts';
-import {
-  agentAccountEnv,
-  agentHomeEnvVar,
-  type AgentAccounts,
-} from '@core/primitives/agent-accounts/api/agent-accounts';
 import type { HostReachabilityProbe } from '@core/primitives/ssh/api';
 import type { TelemetryService } from '@core/primitives/telemetry/api/telemetry';
 import type { AppDb } from '@core/services/app-db/node/db';
@@ -203,26 +200,6 @@ function controllerFromImpl<Defs extends ContractDefinitions>(
 ): Controller {
   scope.add(() => owner.dispose());
   return createController(contract, owner.impl);
-}
-
-/**
- * An agent account's environment with `~/` expanded, and its home folder created: some agents
- * (Codex) refuse to start with a home folder that doesn't exist yet.
- */
-async function resolveAccountEnv(
-  appSettings: { get(key: 'agentAccounts'): Promise<AgentAccounts> },
-  providerId: string,
-  accountId: string
-): Promise<Record<string, string>> {
-  const env = agentAccountEnv(
-    await appSettings.get('agentAccounts'),
-    providerId,
-    accountId,
-    homedir()
-  );
-  const homeVar = agentHomeEnvVar(providerId);
-  if (homeVar && env[homeVar]) await mkdir(env[homeVar], { recursive: true });
-  return env;
 }
 
 export const desktopNodeControllers = {
@@ -459,11 +436,7 @@ export const desktopNodeControllers = {
         db,
         logger,
         projects,
-        getProviderEnv: async (providerId, accountId) => {
-          const env = (await providerSettings.getItem(providerId))?.env;
-          if (!accountId) return env;
-          return { ...env, ...(await resolveAccountEnv(appSettings, providerId, accountId)) };
-        },
+        getProviderEnv: createProviderEnvResolver({ providerSettings, appSettings }),
         sessionLaunchContexts,
         runtimes,
         taskSessions,

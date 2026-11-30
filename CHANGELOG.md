@@ -15,6 +15,8 @@ Upstream Emdash changes are not listed.
   Add accounts under Settings, Agents, an agent's *Accounts*, sign in to one with its *Log in*
   button (or copy the equivalent terminal command), and pick one in the new-workspace dialog (chat
   conversations only).
+  Chats started by an agent (`create_workspace`, `send_to_workspace`) now also run with the agent's
+  own environment settings, which they ignored before.
 
 - `send_to_workspace`, `update_workspace_settings`, `stop_workspace`, `add_workspace_agent` and
   `pin_workspaces` no longer report success when the app refused the request. A message to a

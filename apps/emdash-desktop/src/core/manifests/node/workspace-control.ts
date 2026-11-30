@@ -7,6 +7,7 @@ import type { ContractClient } from '@emdash/wire/rpc';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { AgentBrowserPort } from '@core/features/browser/api/agent-browser';
 import { conversationRegistryTable as conversations } from '@core/features/conversations/api/node/registry/conversation-registry';
+import { createProviderEnvResolver } from '@core/features/conversations/node/provider-env';
 import { getProviderSettingsService } from '@core/features/conversations/node/provider-settings-service';
 import {
   sendAcpConversationPrompt,
@@ -176,6 +177,14 @@ export async function startWorkspaceControl(
   }
 ): Promise<ControlMcpEndpoint & { service: WorkspaceControlService }> {
   const { db, taskService, telemetry, appSettings } = context;
+  // Sessions this endpoint starts run with the agent's settings and account like the app's own.
+  const conversationHost = {
+    ...context,
+    getProviderEnv: createProviderEnvResolver({
+      providerSettings: context.providerSettings,
+      appSettings,
+    }),
+  };
   const projectDependencies = {
     db,
     runtimes: context.runtimes,
@@ -265,7 +274,7 @@ export async function startWorkspaceControl(
       quietCounts.delete(taskId);
       // Into the running turn when the agent takes steering (Claude, Codex and Antigravity do);
       // otherwise it queues, and queued prompts run as one when the turn ends.
-      const sent = await sendAcpConversationPrompt(context, conversationId, text, 'steer');
+      const sent = await sendAcpConversationPrompt(conversationHost, conversationId, text, 'steer');
       if (!sent.success) log.warn('Initiative message delivery failed', { taskId });
     },
   });
@@ -575,7 +584,7 @@ export async function startWorkspaceControl(
     async sendToWorkspaceChat(taskId, text) {
       const conversationId = await primaryConversation(taskId);
       if (!conversationId) return false;
-      const sent = await sendAcpConversationPrompt(context, conversationId, text);
+      const sent = await sendAcpConversationPrompt(conversationHost, conversationId, text);
       return sent.success;
     },
 
@@ -659,7 +668,7 @@ export async function startWorkspaceControl(
           return;
         }
         if (prompt) {
-          const started = await startAcpConversationSession(context, conversationId);
+          const started = await startAcpConversationSession(conversationHost, conversationId);
           if (!started.success) {
             log.warn('Workspace control: first conversation did not start', { taskId });
           }
@@ -691,7 +700,7 @@ export async function startWorkspaceControl(
           .where(eq(conversations.taskId, taskId))
           .orderBy(asc(conversations.createdAt)),
       startSession: async (conversationId) => {
-        const started = await startAcpConversationSession(context, conversationId);
+        const started = await startAcpConversationSession(conversationHost, conversationId);
         if (!started.success) {
           throw new Error(`The chat's agent session could not start: ${started.error.type}`);
         }
