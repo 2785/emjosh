@@ -36,6 +36,7 @@ import { registeredTaskData } from '@core/primitives/task-state/browser/task-sta
 import { selectCurrentPr } from '@root/src/core/services/pull-requests/api';
 import { PrBadge } from '@root/src/core/services/pull-requests/browser/components/pr-badge';
 import { SidebarMenuAction, SidebarMenuRow } from './sidebar-primitives';
+import { SidebarTaskAccountDots } from './task-account-dots';
 import { SidebarTaskAgentLogos } from './task-agent-logos';
 
 interface SidebarTaskItemProps {
@@ -211,6 +212,7 @@ export const SidebarTaskItem = observer(function SidebarTaskItem({
             <DependencyRank view={dependencies} />
           )}
           <SidebarTaskAgentLogos task={task} />
+          <SidebarTaskAccountDots task={task} />
           <span
             className={cn(
               'min-w-0 flex-1 truncate text-left transition-colors',

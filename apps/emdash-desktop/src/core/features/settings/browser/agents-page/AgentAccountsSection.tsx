@@ -2,6 +2,7 @@ import { Button, Field, Input, Label } from '@emdash/ui/react/primitives';
 import { Check, Copy, X } from 'lucide-react';
 import React, { useState } from 'react';
 import { hostRefFromConnectionId } from '@core/features/agents/api/browser/client';
+import { AccountDot } from '@core/features/agents/contributions/browser/account-dot';
 import { useAppSettingsKey } from '@core/features/settings/api/browser/use-app-settings-key';
 import { openModal } from '@core/manifests/browser/modal-api';
 import {
@@ -40,7 +41,10 @@ function AccountRow({
     <div className="space-y-2 rounded-md border border-border px-3 py-2">
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-foreground">{account.name}</div>
+          <div className="flex items-center gap-1.5 truncate text-sm font-medium text-foreground">
+            <AccountDot providerId={agent.id} accountId={account.id} />
+            {account.name}
+          </div>
           <div className="truncate font-mono text-xs text-foreground-muted">
             {variables.length ? variables.join(', ') : 'no variables'}
           </div>

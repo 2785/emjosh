@@ -21,6 +21,7 @@ import {
 import { hostRefFromConnectionId } from '@core/features/agents/api/browser/client';
 import type { AgentDisableReason } from '@core/features/agents/api/browser/components/agent-selector/agent-selector-options';
 import { useAgents } from '@core/features/agents/api/browser/use-agents';
+import { AccountDot } from '@core/features/agents/contributions/browser/account-dot';
 import { AgentSelector } from '@core/features/agents/contributions/browser/agent-selector';
 import {
   patchProviderSettings,
@@ -549,7 +550,10 @@ function AccountSelect({
           <Select.Item value={DEFAULT_ACCOUNT}>Default login</Select.Item>
           {list.map((account) => (
             <Select.Item key={account.id} value={account.id}>
-              {account.name}
+              <span className="flex items-center gap-1.5">
+                {provider && <AccountDot providerId={provider} accountId={account.id} />}
+                {account.name}
+              </span>
             </Select.Item>
           ))}
         </Select.Content>

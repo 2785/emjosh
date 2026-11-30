@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { getRunProjectionsByRunIds } from '@core/features/automations/api/node/run-projection';
 import { conversationRegistryTable as conversations } from '@core/features/conversations/api/node/registry';
 import {
@@ -37,6 +37,22 @@ export async function getTasks(db: AppDb, projectId?: string): Promise<Task[]> {
     .where(inArray(conversations.taskId, taskIds))
     .groupBy(conversations.taskId, conversations.provider);
 
+  const accountRows = await db
+    .selectDistinct({
+      taskId: conversations.taskId,
+      provider: conversations.provider,
+      accountId: sql<string | null>`json_extract(${conversations.config}, '$.accountId')`,
+    })
+    .from(conversations)
+    .where(inArray(conversations.taskId, taskIds));
+  const accountsByTask = new Map<string, Record<string, string[]>>();
+  for (const { taskId, provider, accountId } of accountRows) {
+    if (taskId === null || !accountId) continue;
+    const accounts = accountsByTask.get(taskId) ?? {};
+    (accounts[provider ?? 'unknown'] ??= []).push(accountId);
+    accountsByTask.set(taskId, accounts);
+  }
+
   const convByTask = new Map<string, Record<string, number>>();
   for (const { taskId, provider, count: c } of convRows) {
     if (taskId === null) continue;
@@ -71,6 +87,7 @@ export async function getTasks(db: AppDb, projectId?: string): Promise<Task[]> {
         row.automationRunId ? runMetaByRunId.get(row.automationRunId) : undefined
       ),
       workspaceGit: workspaceGitStats(ws),
+      ...(accountsByTask.has(row.id) && { accounts: accountsByTask.get(row.id) }),
     };
   });
 }

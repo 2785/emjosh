@@ -73,6 +73,8 @@ export type Task = {
   isPinned: boolean;
   prs: PullRequest[];
   conversations: Record<string, number>;
+  /** Agent accounts (ids) the task's chats run under, by agent; absent when all use default logins. */
+  accounts?: Record<string, string[]>;
   workspaceGit?: { linesAdded: number; linesDeleted: number };
   workspaceId?: string;
   /** Optional cross-project group this task belongs to. */
