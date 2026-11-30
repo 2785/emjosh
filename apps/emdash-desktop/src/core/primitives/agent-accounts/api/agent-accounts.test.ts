@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  accountLoginCommand,
   agentAccountEnv,
+  expandHomeInEnv,
   findAgentAccount,
   newAgentAccount,
   slugifyAccountName,
@@ -69,5 +71,37 @@ describe('agent accounts', () => {
     expect(() =>
       newAgentAccount({ accounts, providerId: 'claude', name: 'work', homeRoot: '/x' })
     ).toThrow('already an account');
+  });
+
+  it('expands ~/ values against the home folder, leaving the rest alone', () => {
+    expect(expandHomeInEnv({ A: '~/x/y', B: '/abs', C: 'k~/z' }, '/Users/me/')).toEqual({
+      A: '/Users/me/x/y',
+      B: '/abs',
+      C: 'k~/z',
+    });
+    expect(
+      agentAccountEnv(
+        { claude: [{ id: 'w', name: 'W', env: { CLAUDE_CONFIG_DIR: '~/.claude-w' } }] },
+        'claude',
+        'w',
+        '/Users/me'
+      )
+    ).toEqual({ CLAUDE_CONFIG_DIR: '/Users/me/.claude-w' });
+  });
+
+  it('builds the login command for an account, for POSIX shells and PowerShell', () => {
+    const account = {
+      id: 'work',
+      name: 'Work',
+      env: { CLAUDE_CONFIG_DIR: '~/emjosh/agent-accounts/claude/work' },
+    };
+    expect(accountLoginCommand('claude', account)).toBe(
+      'CLAUDE_CONFIG_DIR="$HOME/emjosh/agent-accounts/claude/work" claude auth login'
+    );
+    expect(accountLoginCommand('claude', account, 'powershell')).toBe(
+      '$env:CLAUDE_CONFIG_DIR="$HOME\\emjosh\\agent-accounts\\claude\\work"; claude auth login'
+    );
+    expect(accountLoginCommand('antigravity', account)).toBeUndefined();
+    expect(accountLoginCommand('claude', { ...account, env: {} })).toBeUndefined();
   });
 });

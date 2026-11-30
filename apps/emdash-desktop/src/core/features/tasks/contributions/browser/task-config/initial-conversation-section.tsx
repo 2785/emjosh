@@ -7,7 +7,7 @@ import type {
   MentionItem,
   PromptEditorRef,
 } from '@emdash/ui/react/components';
-import { Field, Switch } from '@emdash/ui/react/primitives';
+import { Field, Select, Switch } from '@emdash/ui/react/primitives';
 import {
   useCallback,
   useEffect,
@@ -40,6 +40,7 @@ import {
 import { IntegrationIcon } from '@core/features/integrations/contributions/browser/integration-icon';
 import { usePromptLibrary } from '@core/features/library/api/browser/prompts/use-prompt-library';
 import { getProjectSshConnectionId } from '@core/features/projects/api/browser/stores/project-selectors';
+import { useAppSettingsKey } from '@core/features/settings/api/browser/use-app-settings-key';
 import { buildIssueContextText } from '@core/features/tasks/browser/context-bar/context-actions';
 import { appendInitialConversationText } from '@core/features/tasks/browser/create-task-modal/initial-conversation-text';
 import { usePromptFileDrop } from '@core/features/tasks/browser/create-task-modal/use-prompt-file-drop';
@@ -61,6 +62,9 @@ type RenderMentionIcon = NonNullable<Parameters<typeof ChatComposer>[0]['renderM
 export type InitialConversationState = {
   provider: AgentProviderId | null;
   setProvider: (provider: AgentProviderId | null) => void;
+  /** The agent account (see agent-accounts) the chat runs under; null runs the default login. */
+  accountId: string | null;
+  setAccountId: (accountId: string | null) => void;
   projectId?: string;
   prompt: string;
   setPrompt: Dispatch<SetStateAction<string>>;
@@ -118,6 +122,7 @@ export function useInitialConversationState(
   );
   const [issueContextEditorOpen, setIssueContextEditorOpen] = useState(false);
   const [model, setModel] = useState<string | null>(null);
+  const [accountId, setAccountId] = useState<string | null>(null);
   const [draftOptions, setDraftOptions] = useState(options.initialOptions);
   const [issueMentionContexts, setIssueMentionContexts] = useState<Record<string, string>>({});
 
@@ -136,11 +141,13 @@ export function useInitialConversationState(
     setIssueContext(null);
     setIssueContextEditorOpen(false);
     setModel(null);
+    setAccountId(null);
     setDraftOptions(undefined);
     setIssueMentionContexts({});
   } else if (providerChanged) {
     setPrevProviderId(providerId);
     setModel(null);
+    setAccountId(null);
     setDraftOptions(undefined);
   }
 
@@ -154,6 +161,8 @@ export function useInitialConversationState(
   return {
     provider: providerId,
     setProvider: setProviderOverride,
+    accountId,
+    setAccountId,
     projectId,
     prompt,
     setPrompt,
@@ -457,6 +466,13 @@ export function InitialConversationField({
           }
         />
 
+        <AccountSelect
+          provider={state.provider}
+          value={state.accountId}
+          onChange={state.setAccountId}
+          disabled={!state.useChatUi}
+        />
+
         {showAutoApproveToggle && canToggleAutoApprove ? (
           <div className="flex items-center gap-2">
             <Switch
@@ -502,3 +518,47 @@ export function InitialConversationField({
     </Field.Root>
   );
 }
+
+/** Picks the agent account the chat runs under; shown only for agents that have accounts. */
+function AccountSelect({
+  provider,
+  value,
+  onChange,
+  disabled,
+}: {
+  provider: AgentProviderId | null;
+  value: string | null;
+  onChange: (accountId: string | null) => void;
+  disabled: boolean;
+}) {
+  const { value: accounts } = useAppSettingsKey('agentAccounts');
+  const list = provider ? (accounts?.[provider] ?? []) : [];
+  if (list.length === 0) return null;
+  return (
+    <div className="flex items-center gap-2">
+      <Field.Label>Account</Field.Label>
+      <Select.Root
+        value={value ?? DEFAULT_ACCOUNT}
+        disabled={disabled}
+        onValueChange={(next) => onChange(next === DEFAULT_ACCOUNT ? null : next)}
+      >
+        <Select.Trigger className="w-auto shrink-0 gap-2 [&>span]:line-clamp-none">
+          <Select.Value />
+        </Select.Trigger>
+        <Select.Content className="min-w-max">
+          <Select.Item value={DEFAULT_ACCOUNT}>Default login</Select.Item>
+          {list.map((account) => (
+            <Select.Item key={account.id} value={account.id}>
+              {account.name}
+            </Select.Item>
+          ))}
+        </Select.Content>
+      </Select.Root>
+      {disabled ? (
+        <span className="text-xs text-foreground-muted">Chat conversations only</span>
+      ) : null}
+    </div>
+  );
+}
+
+const DEFAULT_ACCOUNT = '__default__';

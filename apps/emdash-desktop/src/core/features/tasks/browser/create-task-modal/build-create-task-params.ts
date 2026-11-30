@@ -93,6 +93,7 @@ export function buildInitialConversation(
         : {}),
     autoApprove: state.autoApprove,
     ...(type === 'acp' ? { options: state.options } : { model: state.model ?? undefined }),
+    ...(type === 'acp' && state.accountId ? { accountId: state.accountId } : {}),
     type,
   };
 }

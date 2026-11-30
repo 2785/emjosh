@@ -55,14 +55,59 @@ export function findAgentAccount(
   );
 }
 
-/** The environment an account adds to its agent's process; none for an unknown account. */
+/** Values starting with `~/` are relative to the home folder; the process env has no shell to expand them. */
+export function expandHomeInEnv(env: Record<string, string>, home: string): Record<string, string> {
+  const root = home.replace(/[\\/]+$/, '');
+  return Object.fromEntries(
+    Object.entries(env).map(([name, value]) => [
+      name,
+      value.startsWith('~/') ? `${root}/${value.slice(2)}` : value,
+    ])
+  );
+}
+
+/**
+ * The environment an account adds to its agent's process, with `~/` values expanded against
+ * `home`; none for an unknown account.
+ */
 export function agentAccountEnv(
   accounts: AgentAccounts | undefined,
   providerId: string,
-  accountId: string | undefined
+  accountId: string | undefined,
+  home?: string
 ): Record<string, string> {
   if (!accountId) return {};
-  return accounts?.[providerId]?.find((account) => account.id === accountId)?.env ?? {};
+  const env = accounts?.[providerId]?.find((account) => account.id === accountId)?.env ?? {};
+  return home ? expandHomeInEnv(env, home) : env;
+}
+
+/** The command that logs an agent in, for the agents whose CLI has one. */
+const LOGIN_COMMANDS: Readonly<Record<string, string>> = {
+  claude: 'claude auth login',
+  codex: 'codex login',
+  copilot: 'copilot login',
+};
+
+/**
+ * A terminal command that logs in to an account: the agent's login command with the account's
+ * home variable set. `~/` becomes the shell's home. Undefined when the agent has no login command
+ * or the account has no home variable (it signs in through its other variables instead).
+ */
+export function accountLoginCommand(
+  providerId: string,
+  account: AgentAccount,
+  shell: 'posix' | 'powershell' = 'posix'
+): string | undefined {
+  const command = LOGIN_COMMANDS[providerId];
+  const homeVar = agentHomeEnvVar(providerId);
+  const value = homeVar ? account.env[homeVar] : undefined;
+  if (!command || !homeVar || !value) return undefined;
+  if (shell === 'powershell') {
+    const path = value.startsWith('~/') ? `$HOME\\${value.slice(2).replace(/\//g, '\\')}` : value;
+    return `$env:${homeVar}="${path}"; ${command}`;
+  }
+  const path = value.startsWith('~/') ? `$HOME/${value.slice(2)}` : value;
+  return `${homeVar}="${path}" ${command}`;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { homedir } from 'node:os';
 import type { RuntimeBroker } from '@emdash/core/services/runtime-broker/api';
 import type { Scope } from '@emdash/shared/concurrency';
 import type { Logger } from '@emdash/shared/logger';
@@ -435,7 +436,7 @@ export const desktopNodeControllers = {
           const env = (await providerSettings.getItem(providerId))?.env;
           if (!accountId) return env;
           const accounts = await appSettings.get('agentAccounts');
-          return { ...env, ...agentAccountEnv(accounts, providerId, accountId) };
+          return { ...env, ...agentAccountEnv(accounts, providerId, accountId, homedir()) };
         },
         sessionLaunchContexts,
         runtimes,

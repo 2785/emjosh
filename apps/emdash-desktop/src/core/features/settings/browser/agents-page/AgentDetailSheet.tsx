@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite';
 import { hostRefFromConnectionId } from '@core/features/agents/api/browser/client';
 import { useAgentSettings } from '@core/features/agents/api/browser/use-agent-settings';
 import { useAgents } from '@core/features/agents/api/browser/use-agents';
+import { AgentAccountsSection } from '@core/features/settings/browser/agents-page/AgentAccountsSection';
 import {
   AgentHooksSection,
   AgentTrustSection,
@@ -75,6 +76,7 @@ const AgentDetailSheetContent = observer(function AgentDetailSheetContent({
             />
             {isInstalled && <AgentHooksSection agent={agentPayload} host={host} />}
             {isInstalled && <AgentTrustSection agent={agentPayload} />}
+            {isInstalled && !isRemote && <AgentAccountsSection agentId={agentId} />}
             {isInstalled && (
               <AgentMcpSection agentId={agentId} host={host} onManage={handleManageMcp} />
             )}
