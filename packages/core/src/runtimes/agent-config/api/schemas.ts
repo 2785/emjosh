@@ -104,6 +104,8 @@ export const startLoginCommandSchema = z.object({
   // starts. Optional for back-compat; the runtime falls back to its defaults.
   cols: z.number().int().positive().optional(),
   rows: z.number().int().positive().optional(),
+  /** Extra variables for the login process, e.g. an agent account's home folder. */
+  env: z.record(z.string(), z.string()).optional(),
 });
 
 export const providerCommandSchema = z.object({ providerId: z.string() });

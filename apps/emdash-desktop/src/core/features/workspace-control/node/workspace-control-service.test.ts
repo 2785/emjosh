@@ -410,6 +410,33 @@ describe('WorkspaceControlService', () => {
     });
   });
 
+  it("runs a new workspace under the caller's agent account (same agent only), unless it names another", async () => {
+    const { service, deps } = setup([workspace({ id: 'self' })]);
+    deps.callerContext.mockResolvedValue({
+      taskId: 'self',
+      provider: 'claude',
+      accountId: 'work',
+    } as never);
+    const caller = { conversationId: 'conv-self' };
+
+    await service.createWorkspace(caller, { projectId: 'p2' });
+    await service.createWorkspace(caller, { projectId: 'p2', account: 'Personal' });
+    await service.createWorkspace(caller, { projectId: 'p2', provider: 'codex' });
+
+    expect(deps.createWorkspace).toHaveBeenNthCalledWith(1, {
+      projectId: 'p2',
+      provider: 'claude',
+      inheritedAccountId: 'work',
+    });
+    expect(deps.createWorkspace).toHaveBeenNthCalledWith(2, {
+      projectId: 'p2',
+      account: 'Personal',
+      provider: 'claude',
+      inheritedAccountId: 'work',
+    });
+    expect(deps.createWorkspace).toHaveBeenNthCalledWith(3, { projectId: 'p2', provider: 'codex' });
+  });
+
   it("starts new workspaces with the caller's session settings when they run the same agent", async () => {
     const { service, deps } = setup([workspace({ id: 'self' })]);
     deps.callerContext.mockResolvedValue({

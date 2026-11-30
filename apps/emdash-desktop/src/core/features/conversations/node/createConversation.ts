@@ -96,6 +96,7 @@ export async function createConversation(
           version: '1',
           type: 'acp',
           ...(params.options && { options: params.options }),
+          ...(params.accountId && { accountId: params.accountId }),
           ...(initialQueue?.length && { initialQueue }),
         }
       : {

@@ -13,6 +13,8 @@ function makeInitialConversationState(
 ): InitialConversationState {
   return {
     provider,
+    accountId: null,
+    setAccountId: () => {},
     settingsReady: true,
     settings: emptyProviderSettings,
     options: {},
@@ -77,6 +79,23 @@ describe('buildInitialConversation', () => {
         hiddenContext: 'Pinned issue context\n\nMention issue context',
       },
     ]);
+  });
+
+  it('runs an ACP chat under the chosen agent account, and a terminal one under none', () => {
+    const acp = buildInitialConversation(
+      makeInitialConversationState(agent('claude'), true, { useChatUi: true, accountId: 'work' })
+    );
+    expect(acp).toMatchObject({ type: 'acp', accountId: 'work' });
+
+    const defaultLogin = buildInitialConversation(
+      makeInitialConversationState(agent('claude'), true, { useChatUi: true })
+    );
+    expect(defaultLogin).not.toHaveProperty('accountId');
+
+    const terminal = buildInitialConversation(
+      makeInitialConversationState(agent('claude'), true, { useChatUi: false, accountId: 'work' })
+    );
+    expect(terminal).not.toHaveProperty('accountId');
   });
 
   it('omits PTY initial prompt when the selected agent cannot receive one', () => {

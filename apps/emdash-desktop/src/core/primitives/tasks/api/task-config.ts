@@ -22,6 +22,8 @@ const v1Schema = z.object({
       initialQueue: z.array(initialQueuePromptSchema).optional(),
       options: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
       model: z.string().optional(),
+      /** The agent account (see agent-accounts) the first chat runs under. */
+      accountId: z.string().optional(),
       type: z.enum(['pty', 'acp']).optional(),
     })
     .optional(),

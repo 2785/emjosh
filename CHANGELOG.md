@@ -5,6 +5,25 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.40 — 2026-11-30
 
+- Agent accounts, so usage bills to the login you pick. An agent can have several accounts
+  (a work Claude beside a personal one); each is its own environment applied to that agent's
+  process, with its own home folder (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, and so on) for agents that
+  have one. A chat runs under the account chosen when it was created; the default login is
+  unchanged. Agents pick accounts too: `create_workspace` and `add_workspace_agent` take
+  `account`, a workspace inherits its creator's account when it runs the same agent, and
+  `agent_accounts` lists them.
+  Add accounts under Settings, Agents, an agent's *Accounts*, sign in to one with its *Log in*
+  button (or copy the equivalent terminal command), and pick one in the new-workspace dialog (chat
+  conversations only).
+  Chats started by an agent (`create_workspace`, `send_to_workspace`) now also run with the agent's
+  own environment settings, which they ignored before.
+  Claude processes no longer inherit Vertex, Bedrock, API-key, gateway or model-override variables
+  from your shell: Emjosh blanks them, and they only apply when set on the agent's settings or an
+  account. Vertex is now an explicit choice, *Use Vertex AI* (GCP project and region) in Claude's
+  advanced settings and on each Claude account, so a work Vertex setup in your shell can't
+  override a personal login. A Claude that relied on shell variables for Vertex needs that switch
+  (settings in `~/.claude/settings.json` still apply to the default login).
+
 - `send_to_workspace`, `update_workspace_settings`, `stop_workspace`, `add_workspace_agent` and
   `pin_workspaces` no longer report success when the app refused the request. A message to a
   workspace whose agent wasn't running used to answer "sent" and go nowhere. A closed chat is now

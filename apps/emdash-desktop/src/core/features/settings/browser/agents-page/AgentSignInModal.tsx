@@ -27,6 +27,8 @@ export type AgentSignInModalArgs = {
   providerId: string;
   methodId: string;
   providerName: string;
+  /** Agent account to sign in to (see agent-accounts); the default login when absent. */
+  account?: { id: string; name: string };
   /** Host the sign-in runs on; remote hosts show the machine's name in the title. */
   host: HostRef;
 };
@@ -48,6 +50,7 @@ export function AgentSignInModal({
   providerId,
   methodId,
   providerName,
+  account,
   host,
 }: AgentSignInModalArgs) {
   const modal = useModalController('agentSignInModal');
@@ -122,6 +125,7 @@ export function AgentSignInModal({
       host,
       providerId,
       methodId,
+      accountId: account?.id,
       terminal,
       initialDims: measuredDims ?? undefined,
     }).then(
@@ -151,7 +155,7 @@ export function AgentSignInModal({
       bindingRef.current = null;
       terminal.dispose();
     };
-  }, [host, methodId, providerId]);
+  }, [host, methodId, providerId, account?.id]);
 
   useEffect(() => {
     const binding = bindingRef.current;
@@ -179,7 +183,10 @@ export function AgentSignInModal({
   return (
     <>
       <Dialog.Header>
-        <Dialog.Title>Sign in to {providerName}</Dialog.Title>
+        <Dialog.Title>
+          Sign in to {providerName}
+          {account ? ` (${account.name})` : ''}
+        </Dialog.Title>
         {machineName && <Dialog.Description>on {machineName}</Dialog.Description>}
       </Dialog.Header>
       <Dialog.Body height={520} className="p-0">

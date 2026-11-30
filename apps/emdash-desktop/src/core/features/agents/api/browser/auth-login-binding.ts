@@ -31,6 +31,8 @@ export class AcpAuthLoginBinding {
     host: HostRef;
     providerId: string;
     methodId: string;
+    /** Agent account (see agent-accounts) the login is for; its environment is applied by main. */
+    accountId?: string;
     terminal: Pick<Terminal, 'reset' | 'write'>;
     /**
      * Grid measured from the mounted terminal, so the login PTY spawns at the
@@ -59,6 +61,7 @@ export class AcpAuthLoginBinding {
           host: args.host,
           providerId: args.providerId,
           methodId: args.methodId,
+          ...(args.accountId && { accountId: args.accountId }),
           ...(args.initialDims ?? {}),
         },
         { signal: scope.signal }

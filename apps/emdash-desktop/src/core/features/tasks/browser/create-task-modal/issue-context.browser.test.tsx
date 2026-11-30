@@ -85,6 +85,8 @@ function Probe({
   const state: InitialConversationState = {
     provider: 'claude',
     setProvider: () => {},
+    accountId: null,
+    setAccountId: () => {},
     prompt,
     setPrompt,
     images: [],

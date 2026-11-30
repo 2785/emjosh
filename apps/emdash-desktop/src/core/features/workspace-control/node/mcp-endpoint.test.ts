@@ -157,6 +157,7 @@ describe('control MCP endpoint', () => {
       'add_project',
       'add_to_initiative',
       'add_workspace_agent',
+      'agent_accounts',
       'app_api_call',
       'app_api_describe',
       'app_api_list',

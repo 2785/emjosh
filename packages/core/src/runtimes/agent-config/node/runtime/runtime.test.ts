@@ -197,6 +197,20 @@ describe('AgentConfigRuntime', () => {
     await runtime.dispose();
   });
 
+  it('adds an agent account’s environment to the login process', async () => {
+    const ptySpawner = makePtySpawner();
+    const { runtime } = makeRuntime({ ptySpawner });
+
+    await runtime.startLogin('claude', 'login', undefined, {
+      FAKE_ACCOUNT_HOME: '/home/ada/accounts/work',
+    });
+
+    expect(ptySpawner.specs[0]?.env).toMatchObject({
+      FAKE_ACCOUNT_HOME: '/home/ada/accounts/work',
+    });
+    await runtime.dispose();
+  });
+
   it('launches a Windows cmd login provider through cmd.exe', async () => {
     const ptySpawner = makePtySpawner();
     const providerPath = 'C:\\Program Files\\npm\\fake-agent.cmd';

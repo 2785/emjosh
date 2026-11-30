@@ -52,6 +52,7 @@ function setup(options: { running?: boolean; failing?: string } = {}) {
     startSession,
     taskConversations: async () => chats,
     projectIdOf: async (taskId) => (taskId === 't1' ? 'p1' : null),
+    resolveAccount: async (_provider, reference) => reference.toLowerCase(),
   });
   return { conversations, call, read, startSession };
 }
@@ -201,6 +202,16 @@ describe('WorkspaceConversations', () => {
     const { conversations, call } = setup({ running: false });
     expect(await conversations.stop('t1')).toEqual({ stopped: [] });
     expect(call).not.toHaveBeenCalled();
+  });
+
+  it('starts a chat under an agent account, by the account’s resolved id', async () => {
+    const { conversations, call } = setup();
+    await conversations.addAgent('t1', { provider: 'claude', account: 'Work' });
+    expect(call).toHaveBeenNthCalledWith(
+      1,
+      'conversations.createConversation',
+      expect.objectContaining({ accountId: 'work' })
+    );
   });
 
   it('pins a workspace through its project’s task list', async () => {

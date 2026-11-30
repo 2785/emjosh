@@ -23,6 +23,10 @@ import {
 } from '@core/features/browser/node/wire-controller';
 import { createCatalogWireController } from '@core/features/catalog/node/wire-controller';
 import type { CompensationRunner } from '@core/features/conversations/node/createConversation';
+import {
+  createProviderEnvResolver,
+  resolveAccountEnv,
+} from '@core/features/conversations/node/provider-env';
 import { createConversationsWireController } from '@core/features/conversations/node/wire-controller';
 import {
   createDevPerfWireController,
@@ -100,6 +104,7 @@ import {
 import { WorkspaceMutationService } from '@core/features/workspaces/node/workspace-mutation-service';
 import type { SshServiceHandle } from '@core/manifests/node/ssh-service-handle';
 import { desktopDomainContracts } from '@core/manifests/shared/domain-contracts';
+import { ambientEnvOverrides } from '@core/primitives/agent-accounts/api/agent-accounts';
 import type { HostReachabilityProbe } from '@core/primitives/ssh/api';
 import type { TelemetryService } from '@core/primitives/telemetry/api/telemetry';
 import type { AppDb } from '@core/services/app-db/node/db';
@@ -207,13 +212,17 @@ export const desktopNodeControllers = {
     create: ({ agentClis }) => createAgentClisWireController(agentClis),
   },
   agents: {
-    create: ({ agentDependencies, providerSettings, runtimes }) =>
+    create: ({ agentDependencies, appSettings, providerSettings, runtimes }) =>
       createAgentsWireController({
         operations: createAgentOperations({
           ...agentDependencies,
           providerOverrideSettings: providerSettings,
         }),
         runtimes,
+        getAccountEnv: async (providerId, accountId) => ({
+          ...ambientEnvOverrides(providerId),
+          ...(await resolveAccountEnv(appSettings, providerId, accountId)),
+        }),
       }),
   },
   appSettings: {
@@ -411,6 +420,7 @@ export const desktopNodeControllers = {
   },
   conversations: {
     create: ({
+      appSettings,
       compensation,
       db,
       terminalFileSources,
@@ -429,7 +439,7 @@ export const desktopNodeControllers = {
         db,
         logger,
         projects,
-        getProviderEnv: async (providerId) => (await providerSettings.getItem(providerId))?.env,
+        getProviderEnv: createProviderEnvResolver({ providerSettings, appSettings }),
         sessionLaunchContexts,
         runtimes,
         taskSessions,

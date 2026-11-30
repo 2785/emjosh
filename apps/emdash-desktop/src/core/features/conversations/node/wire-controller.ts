@@ -73,7 +73,11 @@ export type CreateConversationsWireControllerOptions = Readonly<{
   workspaceIdentity: WorkspaceIdentityResolver;
   resolveTarget?: (conversationId: string) => Promise<ConversationRuntimeTarget>;
   hooks?: ConversationRuntimeHooks;
-  getProviderEnv?: (providerId: string) => Promise<Record<string, string> | undefined>;
+  /** The agent's environment, plus its account's when the chat runs under one. */
+  getProviderEnv?: (
+    providerId: string,
+    accountId?: string
+  ) => Promise<Record<string, string> | undefined>;
   sessionLaunchContexts: Pick<TaskSessionLaunchContextResolver, 'resolve'>;
   logger: Logger;
   projects: Pick<ProjectAttachmentManager, 'requireAttached'>;
@@ -481,7 +485,9 @@ async function resolveConversationRuntimeTarget(
   conversationId: string,
   workspaceIdentity: WorkspaceIdentityResolver,
   db: AppDb,
-  getProviderEnv: ((providerId: string) => Promise<Record<string, string> | undefined>) | undefined,
+  getProviderEnv:
+    | ((providerId: string, accountId?: string) => Promise<Record<string, string> | undefined>)
+    | undefined,
   sessionLaunchContexts: Pick<TaskSessionLaunchContextResolver, 'resolve'>
 ): Promise<ConversationRuntimeTarget> {
   const [row] = await db
@@ -515,7 +521,9 @@ async function resolveConversationRuntimeTarget(
   // Resolve the ACP agent environment in main from provider and project/task settings. The
   // renderer supplies only a conversation id and cannot inject spawn variables.
   const [providerEnv, launchContext] = await Promise.all([
-    row.providerId && getProviderEnv ? getProviderEnv(row.providerId) : undefined,
+    row.providerId && getProviderEnv
+      ? getProviderEnv(row.providerId, acpConfig?.accountId)
+      : undefined,
     row.type === 'acp' && workspacePath
       ? sessionLaunchContexts.resolve({
           projectId: row.projectId,
