@@ -15,6 +15,11 @@ import {
 } from '../api/runtime-adapter';
 
 export type CreateAgentsWireControllerOptions = Readonly<{
+  /** The environment of an agent account (see agent-accounts), for logins run under one. */
+  getAccountEnv?: (
+    providerId: string,
+    accountId: string
+  ) => Promise<Record<string, string> | undefined>;
   operations: AgentOperations;
   runtimes: AgentsRuntimeBroker;
 }>;
@@ -110,10 +115,14 @@ export function createAgentsWireController(options: CreateAgentsWireControllerOp
       withHostRuntime(options.runtimes, host, (runtime) =>
         runtime.agentConfig.hooksStatus({ providerId }, callOptions(meta))
       ),
-    startLogin: (input, meta) =>
-      withAgentConfigResult(options.runtimes, input.host, (client) =>
-        client.startLogin(withoutHost(input), callOptions(meta))
-      ),
+    startLogin: async ({ accountId, ...input }, meta) => {
+      const env = accountId
+        ? await options.getAccountEnv?.(input.providerId, accountId)
+        : undefined;
+      return withAgentConfigResult(options.runtimes, input.host, (client) =>
+        client.startLogin({ ...withoutHost(input), ...(env && { env }) }, callOptions(meta))
+      );
+    },
     cancelLogin: (input, meta) =>
       withAgentConfigResult(options.runtimes, input.host, (client) =>
         client.cancelLogin(withoutHost(input), callOptions(meta))

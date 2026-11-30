@@ -1,3 +1,4 @@
+import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import type { RuntimeBroker } from '@emdash/core/services/runtime-broker/api';
 import type { Scope } from '@emdash/shared/concurrency';
@@ -101,7 +102,11 @@ import {
 import { WorkspaceMutationService } from '@core/features/workspaces/node/workspace-mutation-service';
 import type { SshServiceHandle } from '@core/manifests/node/ssh-service-handle';
 import { desktopDomainContracts } from '@core/manifests/shared/domain-contracts';
-import { agentAccountEnv } from '@core/primitives/agent-accounts/api/agent-accounts';
+import {
+  agentAccountEnv,
+  agentHomeEnvVar,
+  type AgentAccounts,
+} from '@core/primitives/agent-accounts/api/agent-accounts';
 import type { HostReachabilityProbe } from '@core/primitives/ssh/api';
 import type { TelemetryService } from '@core/primitives/telemetry/api/telemetry';
 import type { AppDb } from '@core/services/app-db/node/db';
@@ -200,6 +205,26 @@ function controllerFromImpl<Defs extends ContractDefinitions>(
   return createController(contract, owner.impl);
 }
 
+/**
+ * An agent account's environment with `~/` expanded, and its home folder created: some agents
+ * (Codex) refuse to start with a home folder that doesn't exist yet.
+ */
+async function resolveAccountEnv(
+  appSettings: { get(key: 'agentAccounts'): Promise<AgentAccounts> },
+  providerId: string,
+  accountId: string
+): Promise<Record<string, string>> {
+  const env = agentAccountEnv(
+    await appSettings.get('agentAccounts'),
+    providerId,
+    accountId,
+    homedir()
+  );
+  const homeVar = agentHomeEnvVar(providerId);
+  if (homeVar && env[homeVar]) await mkdir(env[homeVar], { recursive: true });
+  return env;
+}
+
 export const desktopNodeControllers = {
   account: {
     create: ({ accountService, logger, telemetry }) =>
@@ -209,13 +234,15 @@ export const desktopNodeControllers = {
     create: ({ agentClis }) => createAgentClisWireController(agentClis),
   },
   agents: {
-    create: ({ agentDependencies, providerSettings, runtimes }) =>
+    create: ({ agentDependencies, appSettings, providerSettings, runtimes }) =>
       createAgentsWireController({
         operations: createAgentOperations({
           ...agentDependencies,
           providerOverrideSettings: providerSettings,
         }),
         runtimes,
+        getAccountEnv: (providerId, accountId) =>
+          resolveAccountEnv(appSettings, providerId, accountId),
       }),
   },
   appSettings: {
@@ -435,8 +462,7 @@ export const desktopNodeControllers = {
         getProviderEnv: async (providerId, accountId) => {
           const env = (await providerSettings.getItem(providerId))?.env;
           if (!accountId) return env;
-          const accounts = await appSettings.get('agentAccounts');
-          return { ...env, ...agentAccountEnv(accounts, providerId, accountId, homedir()) };
+          return { ...env, ...(await resolveAccountEnv(appSettings, providerId, accountId)) };
         },
         sessionLaunchContexts,
         runtimes,

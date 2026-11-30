@@ -34,6 +34,8 @@ type LoginKey = {
   methodId: string;
   generation: string;
   dimensions?: LoginDimensions;
+  /** Extra variables for the login process (an agent account's environment). */
+  env?: Record<string, string>;
 };
 
 type LoginSession = {
@@ -120,12 +122,13 @@ export class AgentAuthManager {
   async startLogin(
     providerId: string,
     methodId: string,
-    dimensions?: LoginDimensions
+    dimensions?: LoginDimensions,
+    env?: Record<string, string>
   ): Promise<Result<void, AgentConfigAuthError>> {
     if (!this.hasProvider(providerId)) return err({ type: 'unknown-provider', providerId });
     await this.releaseLogin(providerId, undefined, { force: true });
     const generation = randomUUID();
-    const key = { providerId, methodId, generation, dimensions };
+    const key = { providerId, methodId, generation, dimensions, env };
     const lease = this.loginSource.acquire(key);
     this.loginLeases.set(providerId, { generation, key, lease });
     try {
@@ -188,8 +191,12 @@ export class AgentAuthManager {
   }
 
   private async createLoginSession(key: LoginKey, scope: Scope): Promise<LoginSession> {
-    const { providerId, methodId, generation, dimensions } = key;
-    const loginCommand = await this.deps.agentHost.buildLoginCommand(providerId, methodId);
+    const { providerId, methodId, generation, dimensions, env: extraEnv } = key;
+    const loginCommand = await this.deps.agentHost.buildLoginCommand(
+      providerId,
+      methodId,
+      extraEnv
+    );
     if (!loginCommand.success) throw new Error(agentConfigAuthErrorMessage(loginCommand.error));
     const { command, args, env } = loginCommand.data;
     if (!this.isCurrentLogin(providerId, generation)) {

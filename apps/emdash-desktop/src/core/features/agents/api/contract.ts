@@ -134,7 +134,11 @@ export const agentsContract = defineContract({
     error: runtimeResolveErrorSchema,
   }),
   startLogin: fallible({
-    input: agentConfigContract.startLogin.input.extend(hostInputSchema.shape),
+    // The runtime's `env` is omitted: the renderer names an account, and main resolves its
+    // environment, so the renderer can't inject process variables.
+    input: agentConfigContract.startLogin.input
+      .omit({ env: true })
+      .extend({ accountId: z.string().optional(), ...hostInputSchema.shape }),
     data: z.void(),
     error: agentsAuthErrorSchema,
   }),

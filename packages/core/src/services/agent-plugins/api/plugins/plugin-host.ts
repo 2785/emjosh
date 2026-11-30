@@ -198,14 +198,15 @@ export class AgentPluginHost {
 
   async buildLoginCommand(
     providerId: string,
-    methodId: string
+    methodId: string,
+    extraEnv?: Record<string, string>
   ): Promise<Result<AgentHostLoginCommand, AgentHostError>> {
     const provider = this.resolveAuthProvider(providerId);
     if (!provider) return err({ type: 'unknown-provider', providerId });
 
     const spawnContext = await this.resolveSpawnContext(providerId);
     if (!spawnContext.success) return err(spawnContext.error);
-    const env = { ...spawnContext.data.agentEnv };
+    const env = { ...spawnContext.data.agentEnv, ...extraEnv };
 
     if (provider.auth.kind === 'none') {
       if (methodId !== 'cli-login') {

@@ -76,7 +76,7 @@ const AgentDetailSheetContent = observer(function AgentDetailSheetContent({
             />
             {isInstalled && <AgentHooksSection agent={agentPayload} host={host} />}
             {isInstalled && <AgentTrustSection agent={agentPayload} />}
-            {isInstalled && !isRemote && <AgentAccountsSection agentId={agentId} />}
+            {isInstalled && !isRemote && <AgentAccountsSection agent={agentPayload} />}
             {isInstalled && (
               <AgentMcpSection agentId={agentId} host={host} onManage={handleManageMcp} />
             )}

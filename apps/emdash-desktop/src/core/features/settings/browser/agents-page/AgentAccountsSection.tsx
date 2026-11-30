@@ -1,12 +1,15 @@
 import { Button, Field, Input, Label } from '@emdash/ui/react/primitives';
 import { Check, Copy, X } from 'lucide-react';
 import React, { useState } from 'react';
+import { hostRefFromConnectionId } from '@core/features/agents/api/browser/client';
 import { useAppSettingsKey } from '@core/features/settings/api/browser/use-app-settings-key';
+import { openModal } from '@core/manifests/browser/modal-api';
 import {
   accountLoginCommand,
   newAgentAccount,
   type AgentAccount,
 } from '@core/primitives/agent-accounts/api/agent-accounts';
+import type { AgentPayload } from '@core/primitives/agents/api';
 
 /** Where an account's own home folder goes; `~/` is expanded to the user's home when it is used. */
 const ACCOUNT_HOME_ROOT = '~/emjosh/agent-accounts';
@@ -14,16 +17,20 @@ const ACCOUNT_HOME_ROOT = '~/emjosh/agent-accounts';
 const shell = () => (navigator.userAgent.includes('Windows') ? 'powershell' : 'posix');
 
 function AccountRow({
-  agentId,
+  agent,
   account,
   onRemove,
 }: {
-  agentId: string;
+  agent: AgentPayload;
   account: AgentAccount;
   onRemove: () => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const login = accountLoginCommand(agentId, account, shell());
+  const login = accountLoginCommand(agent.id, account, shell());
+  const loginMethod =
+    agent.capabilities.auth.kind === 'supported'
+      ? agent.capabilities.auth.methods.find((method) => method.kind === 'cli-login')
+      : undefined;
   const variables = Object.keys(account.env);
 
   return (
@@ -34,6 +41,23 @@ function AccountRow({
           {variables.length ? variables.join(', ') : 'no variables'}
         </div>
       </div>
+      {loginMethod && (
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() =>
+            void openModal('agentSignInModal', {
+              providerId: agent.id,
+              methodId: loginMethod.id,
+              providerName: agent.name,
+              account: { id: account.id, name: account.name },
+              host: hostRefFromConnectionId(undefined),
+            })
+          }
+        >
+          Log in
+        </Button>
+      )}
       {login && (
         <Button
           variant="secondary"
@@ -47,7 +71,7 @@ function AccountRow({
           }}
         >
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-          {copied ? 'Copied' : 'Copy login command'}
+          {copied ? 'Copied' : 'Copy command'}
         </Button>
       )}
       <button
@@ -67,7 +91,8 @@ function AccountRow({
  * An agent's extra logins. A chat runs under the account picked when it is created, so its usage
  * bills there; the agent's default login is what runs when none is picked.
  */
-export function AgentAccountsSection({ agentId }: { agentId: string }) {
+export function AgentAccountsSection({ agent }: { agent: AgentPayload }) {
+  const agentId = agent.id;
   const { value, update, isLoading } = useAppSettingsKey('agentAccounts');
   const accounts = value ?? {};
   const list = accounts[agentId] ?? [];
@@ -107,7 +132,7 @@ export function AgentAccountsSection({ agentId }: { agentId: string }) {
         {list.map((account) => (
           <AccountRow
             key={account.id}
-            agentId={agentId}
+            agent={agent}
             account={account}
             onRemove={() => remove(account.id)}
           />
@@ -130,7 +155,8 @@ export function AgentAccountsSection({ agentId }: { agentId: string }) {
         {error && <p className="text-xs text-foreground-destructive">{error}</p>}
         {list.some((account) => accountLoginCommand(agentId, account)) && (
           <p className="text-xs text-foreground-muted">
-            A new account has no login yet: copy its login command and run it once in a terminal.
+            A new account has no login yet: press Log in to sign in to it. The copied command does
+            the same in any terminal.
           </p>
         )}
       </div>

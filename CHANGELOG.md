@@ -12,8 +12,9 @@ Upstream Emdash changes are not listed.
   unchanged. Agents pick accounts too: `create_workspace` and `add_workspace_agent` take
   `account`, a workspace inherits its creator's account when it runs the same agent, and
   `agent_accounts` lists them.
-  Add accounts under Settings, Agents, an agent's *Accounts* (each shows a login command to run once in
-  a terminal), and pick one in the new-workspace dialog (chat conversations only).
+  Add accounts under Settings, Agents, an agent's *Accounts*, sign in to one with its *Log in*
+  button (or copy the equivalent terminal command), and pick one in the new-workspace dialog (chat
+  conversations only).
 
 - `send_to_workspace`, `update_workspace_settings`, `stop_workspace`, `add_workspace_agent` and
   `pin_workspaces` no longer report success when the app refused the request. A message to a
