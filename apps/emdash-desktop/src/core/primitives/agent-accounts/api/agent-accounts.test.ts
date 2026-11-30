@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   accountLoginCommand,
   agentAccountEnv,
+  ambientEnvOverrides,
+  claudeVertexEnv,
+  readClaudeVertex,
+  withClaudeVertex,
   expandHomeInEnv,
   findAgentAccount,
   newAgentAccount,
@@ -106,28 +110,38 @@ describe('agent accounts', () => {
     expect(accountLoginCommand('claude', { ...account, env: {} })).toBeUndefined();
   });
 
-  it('blanks inherited cloud and API-key settings for a login account, unless it sets them', () => {
-    const login = agentAccountEnv(accounts, 'claude', 'work');
-    expect(login).toMatchObject({
+  it('blanks the cloud, API-key and model settings of the shell for Claude only', () => {
+    expect(ambientEnvOverrides('claude')).toMatchObject({
       CLAUDE_CODE_USE_VERTEX: '0',
       CLAUDE_CODE_USE_BEDROCK: '0',
+      ANTHROPIC_VERTEX_PROJECT_ID: '',
+      CLOUD_ML_REGION: '',
       ANTHROPIC_API_KEY: '',
       ANTHROPIC_BASE_URL: '',
     });
+    expect(ambientEnvOverrides('codex')).toEqual({});
+  });
 
-    const vertex: AgentAccounts = {
-      claude: [
-        {
-          id: 'v',
-          name: 'V',
-          env: { CLAUDE_CONFIG_DIR: '/x', CLAUDE_CODE_USE_VERTEX: '1' },
-        },
-      ],
-    };
-    expect(agentAccountEnv(vertex, 'claude', 'v')).toMatchObject({ CLAUDE_CODE_USE_VERTEX: '1' });
+  it('describes Claude on Vertex AI as three variables, and reads them back', () => {
+    const env = claudeVertexEnv({ projectId: ' my-project ', region: '' });
+    expect(env).toEqual({
+      CLAUDE_CODE_USE_VERTEX: '1',
+      ANTHROPIC_VERTEX_PROJECT_ID: 'my-project',
+      CLOUD_ML_REGION: 'global',
+    });
+    expect(readClaudeVertex(env)).toEqual({ projectId: 'my-project', region: 'global' });
+    expect(readClaudeVertex({ CLAUDE_CODE_USE_VERTEX: '0' })).toBeNull();
+    expect(readClaudeVertex({})).toBeNull();
+  });
 
-    // Agents without a table, and accounts without a home folder, add nothing of their own.
-    const other: AgentAccounts = { codex: [{ id: 'c', name: 'C', env: { CODEX_HOME: '/c' } }] };
-    expect(agentAccountEnv(other, 'codex', 'c')).toEqual({ CODEX_HOME: '/c' });
+  it('turns Vertex on or off in an environment without touching its other variables', () => {
+    const on = withClaudeVertex({ FOO: 'bar' }, { projectId: 'p', region: 'us-east5' });
+    expect(on).toEqual({
+      FOO: 'bar',
+      CLAUDE_CODE_USE_VERTEX: '1',
+      ANTHROPIC_VERTEX_PROJECT_ID: 'p',
+      CLOUD_ML_REGION: 'us-east5',
+    });
+    expect(withClaudeVertex(on, null)).toEqual({ FOO: 'bar' });
   });
 });

@@ -77,22 +77,22 @@ export function agentAccountEnv(
   home?: string
 ): Record<string, string> {
   if (!accountId) return {};
-  const account = accounts?.[providerId]?.find((candidate) => candidate.id === accountId);
-  if (!account) return {};
-  const env = { ...loginIsolationEnv(providerId, account), ...account.env };
+  const env = accounts?.[providerId]?.find((candidate) => candidate.id === accountId)?.env ?? {};
   return home ? expandHomeInEnv(env, home) : env;
 }
 
 /**
- * Variables that make an agent sign in some other way than through its login folder. An account
- * with its own home folder is a login account, so these are blanked for it: otherwise a cloud or
- * API-key setup inherited from the user's shell (a work Vertex, say) silently overrides the login
- * the account was made for. An account that sets one of them itself keeps its own value.
+ * Variables that choose how an agent signs in or which models it uses (a Vertex or Bedrock setup,
+ * an API key, a gateway, model overrides). Emjosh doesn't pass the ones in the user's shell to the
+ * agent: they are blanked here and only come back when set explicitly on the agent's settings or
+ * on an account, so a work Vertex setup in the shell can't quietly override a login the user chose.
  */
-const LOGIN_OVERRIDES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+const AMBIENT_OVERRIDES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   claude: {
     CLAUDE_CODE_USE_VERTEX: '0',
     CLAUDE_CODE_USE_BEDROCK: '0',
+    ANTHROPIC_VERTEX_PROJECT_ID: '',
+    CLOUD_ML_REGION: '',
     ANTHROPIC_API_KEY: '',
     ANTHROPIC_AUTH_TOKEN: '',
     ANTHROPIC_BASE_URL: '',
@@ -104,10 +104,47 @@ const LOGIN_OVERRIDES: Readonly<Record<string, Readonly<Record<string, string>>>
   },
 };
 
-function loginIsolationEnv(providerId: string, account: AgentAccount): Record<string, string> {
-  const homeVar = agentHomeEnvVar(providerId);
-  if (!homeVar || !account.env[homeVar]) return {};
-  return { ...LOGIN_OVERRIDES[providerId] };
+/** The variables to blank for an agent, under whatever its settings and account then set. */
+export const ambientEnvOverrides = (providerId: string): Record<string, string> => ({
+  ...AMBIENT_OVERRIDES[providerId],
+});
+
+/** Claude on Google Vertex AI: the variables Claude Code reads to bill a GCP project. */
+export type ClaudeVertex = { projectId: string; region: string };
+
+export const DEFAULT_VERTEX_REGION = 'global';
+
+/** The environment for Claude on Vertex AI; credentials come from the machine's gcloud login. */
+export function claudeVertexEnv(vertex: ClaudeVertex): Record<string, string> {
+  return {
+    CLAUDE_CODE_USE_VERTEX: '1',
+    ANTHROPIC_VERTEX_PROJECT_ID: vertex.projectId.trim(),
+    CLOUD_ML_REGION: vertex.region.trim() || DEFAULT_VERTEX_REGION,
+  };
+}
+
+/** The Vertex setup an environment describes, or null when it doesn't turn Vertex on. */
+export function readClaudeVertex(env: Record<string, string>): ClaudeVertex | null {
+  const on = env.CLAUDE_CODE_USE_VERTEX;
+  if (!on || on === '0' || on.toLowerCase() === 'false') return null;
+  return {
+    projectId: env.ANTHROPIC_VERTEX_PROJECT_ID ?? '',
+    region: env.CLOUD_ML_REGION || DEFAULT_VERTEX_REGION,
+  };
+}
+
+/** An environment with Vertex turned on from `vertex`, or off when null; other variables stay. */
+export function withClaudeVertex(
+  env: Record<string, string>,
+  vertex: ClaudeVertex | null
+): Record<string, string> {
+  const {
+    CLAUDE_CODE_USE_VERTEX: _use,
+    ANTHROPIC_VERTEX_PROJECT_ID: _project,
+    CLOUD_ML_REGION: _region,
+    ...rest
+  } = env;
+  return vertex ? { ...rest, ...claudeVertexEnv(vertex) } : rest;
 }
 
 /** The command that logs an agent in, for the agents whose CLI has one. */

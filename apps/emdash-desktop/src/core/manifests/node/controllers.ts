@@ -104,6 +104,7 @@ import {
 import { WorkspaceMutationService } from '@core/features/workspaces/node/workspace-mutation-service';
 import type { SshServiceHandle } from '@core/manifests/node/ssh-service-handle';
 import { desktopDomainContracts } from '@core/manifests/shared/domain-contracts';
+import { ambientEnvOverrides } from '@core/primitives/agent-accounts/api/agent-accounts';
 import type { HostReachabilityProbe } from '@core/primitives/ssh/api';
 import type { TelemetryService } from '@core/primitives/telemetry/api/telemetry';
 import type { AppDb } from '@core/services/app-db/node/db';
@@ -218,8 +219,10 @@ export const desktopNodeControllers = {
           providerOverrideSettings: providerSettings,
         }),
         runtimes,
-        getAccountEnv: (providerId, accountId) =>
-          resolveAccountEnv(appSettings, providerId, accountId),
+        getAccountEnv: async (providerId, accountId) => ({
+          ...ambientEnvOverrides(providerId),
+          ...(await resolveAccountEnv(appSettings, providerId, accountId)),
+        }),
       }),
   },
   appSettings: {

@@ -10,6 +10,7 @@ import {
 } from '@core/primitives/environment-variables/browser/environment-variable-inputs';
 import { log } from '@core/primitives/logging/browser/logger';
 import { cn } from '@core/primitives/styling/browser/cn';
+import { VertexAiFields } from './VertexAiFields';
 
 const FieldTooltip: React.FC<{ content: string }> = ({ content }) => (
   <Tooltip.Provider>
@@ -31,6 +32,8 @@ const FieldTooltip: React.FC<{ content: string }> = ({ content }) => (
 );
 
 export interface InstalledAgentContentProps {
+  /** The agent's id; Claude gets an explicit Vertex AI choice. */
+  agentId?: string;
   storedConfig: ProviderCustomConfig | undefined;
   isOverridden: boolean;
   isLoading: boolean;
@@ -56,7 +59,22 @@ function makeDefaultValues(cfg: ProviderCustomConfig | undefined) {
   };
 }
 
+const entriesToRecord = (entries: EnvironmentVariableEntry[]): Record<string, string> =>
+  Object.fromEntries(
+    entries.filter((entry) => entry.key.trim()).map((e) => [e.key.trim(), e.value])
+  );
+
+/** A record as env entries, keeping the blank rows the user is still filling in. */
+const recordToEntries = (
+  record: Record<string, string>,
+  previous: EnvironmentVariableEntry[]
+): EnvironmentVariableEntry[] => [
+  ...Object.entries(record).map(([key, value]) => ({ key, value })),
+  ...previous.filter((entry) => !entry.key.trim()),
+];
+
 export const InstalledAgentContent = observer(function InstalledAgentContent({
+  agentId,
   storedConfig,
   isOverridden,
   isLoading,
@@ -171,6 +189,16 @@ export const InstalledAgentContent = observer(function InstalledAgentContent({
           <form.Field name="envEntries">
             {(field) => (
               <Field.Root>
+                {agentId === 'claude' && (
+                  <VertexAiFields
+                    env={entriesToRecord(field.state.value)}
+                    onChange={(env) => {
+                      const next = recordToEntries(env, field.state.value);
+                      field.handleChange(next);
+                      commit(next);
+                    }}
+                  />
+                )}
                 <div className="flex items-center gap-2">
                   <Label>Environment variables</Label>
                   <FieldTooltip content="Environment variables set when running the agent" />

@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import {
   agentAccountEnv,
+  ambientEnvOverrides,
   agentHomeEnvVar,
   type AgentAccounts,
 } from '@core/primitives/agent-accounts/api/agent-accounts';
@@ -27,7 +28,8 @@ export async function resolveAccountEnv(
 }
 
 /**
- * The environment an agent's chat session runs with: the agent's own settings, then its account's.
+ * The environment an agent's chat session runs with: what the shell chose is blanked, then the
+ * agent's own settings, then its account's.
  * Every place that starts a chat session needs it, or the session ignores both.
  */
 export function createProviderEnvResolver(deps: {
@@ -37,8 +39,12 @@ export function createProviderEnvResolver(deps: {
   appSettings: { get(key: 'agentAccounts'): Promise<AgentAccounts> };
 }): (providerId: string, accountId?: string) => Promise<Record<string, string> | undefined> {
   return async (providerId, accountId) => {
-    const env = (await deps.providerSettings.getItem(providerId))?.env;
-    if (!accountId) return env;
-    return { ...env, ...(await resolveAccountEnv(deps.appSettings, providerId, accountId)) };
+    const settings = (await deps.providerSettings.getItem(providerId))?.env;
+    const account = accountId
+      ? await resolveAccountEnv(deps.appSettings, providerId, accountId)
+      : undefined;
+    // What the shell chose is blanked first; the agent's settings and account then set their own.
+    const env = { ...ambientEnvOverrides(providerId), ...settings, ...account };
+    return Object.keys(env).length > 0 ? env : undefined;
   };
 }
