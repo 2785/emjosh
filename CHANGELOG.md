@@ -3,6 +3,15 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.40 — 2026-11-30
+
+- `send_to_workspace`, `update_workspace_settings`, `stop_workspace`, `add_workspace_agent` and
+  `pin_workspaces` no longer report success when the app refused the request. A message to a
+  workspace whose agent wasn't running used to answer "sent" and go nowhere. A closed chat is now
+  started (resumed) first, so sending and changing its model, effort or permission mode work;
+  `stop_workspace` skips chats with nothing running; `workspace_settings` says when a chat isn't
+  running and so can't list its options.
+
 ## 0.1.39 — 2026-11-30
 
 - Tables in chat wrap their cells by default when they're wider than the chat, instead of scrolling

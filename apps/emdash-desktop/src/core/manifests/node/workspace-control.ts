@@ -656,6 +656,12 @@ export async function startWorkspaceControl(
           .from(conversations)
           .where(eq(conversations.taskId, taskId))
           .orderBy(asc(conversations.createdAt)),
+      startSession: async (conversationId) => {
+        const started = await startAcpConversationSession(context, conversationId);
+        if (!started.success) {
+          throw new Error(`The chat's agent session could not start: ${started.error.type}`);
+        }
+      },
       projectIdOf: async (taskId) => {
         const [row] = await db
           .select({ projectId: tasks.projectId })
