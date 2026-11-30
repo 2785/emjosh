@@ -266,6 +266,7 @@ export async function prepareCreateTask(
             ...(ic.autoApprove !== undefined && { autoApprove: ic.autoApprove }),
             ...(initialQueue?.length && { initialQueue }),
             ...(ic.model && { model: ic.model }),
+            ...(ic.accountId && { accountId: ic.accountId }),
           }
         : {
             version: '1',

@@ -264,6 +264,14 @@ export function buildControlMcpServer(
               'offered. Pass the permission mode too if it matters; values that agent does not ' +
               'offer are ignored.'
           ),
+        account: z
+          .string()
+          .optional()
+          .describe(
+            "Agent account (id or name from agent_accounts) the workspace's agent runs under, " +
+              'which decides what its usage bills to. Without it: yours (same agent only), else ' +
+              "the agent's default login."
+          ),
         initiativeId: z
           .string()
           .optional()
@@ -679,9 +687,22 @@ export function buildControlMcpServer(
         title: z.string().optional(),
         prompt: z.string().optional(),
         options: optionsSchema.optional(),
+        account: z.string().optional().describe('Agent account (id or name); see agent_accounts.'),
       },
     },
     async (input) => json(await service.addWorkspaceAgent(caller, input))
+  );
+
+  server.registerTool(
+    'agent_accounts',
+    {
+      description:
+        'The extra logins set up for each agent (a work Claude beside a personal one), by agent. ' +
+        "Pass one's name to create_workspace or add_workspace_agent as account to run there; usage " +
+        'bills to that account. Agents with no account listed use their default login.',
+      inputSchema: {},
+    },
+    async () => json(await service.agentAccounts())
   );
 
   server.registerTool(

@@ -100,6 +100,7 @@ import {
 import { WorkspaceMutationService } from '@core/features/workspaces/node/workspace-mutation-service';
 import type { SshServiceHandle } from '@core/manifests/node/ssh-service-handle';
 import { desktopDomainContracts } from '@core/manifests/shared/domain-contracts';
+import { agentAccountEnv } from '@core/primitives/agent-accounts/api/agent-accounts';
 import type { HostReachabilityProbe } from '@core/primitives/ssh/api';
 import type { TelemetryService } from '@core/primitives/telemetry/api/telemetry';
 import type { AppDb } from '@core/services/app-db/node/db';
@@ -411,6 +412,7 @@ export const desktopNodeControllers = {
   },
   conversations: {
     create: ({
+      appSettings,
       compensation,
       db,
       terminalFileSources,
@@ -429,7 +431,12 @@ export const desktopNodeControllers = {
         db,
         logger,
         projects,
-        getProviderEnv: async (providerId) => (await providerSettings.getItem(providerId))?.env,
+        getProviderEnv: async (providerId, accountId) => {
+          const env = (await providerSettings.getItem(providerId))?.env;
+          if (!accountId) return env;
+          const accounts = await appSettings.get('agentAccounts');
+          return { ...env, ...agentAccountEnv(accounts, providerId, accountId) };
+        },
         sessionLaunchContexts,
         runtimes,
         taskSessions,

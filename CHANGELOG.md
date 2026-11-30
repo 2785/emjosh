@@ -5,6 +5,14 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.40 — 2026-11-30
 
+- Agent accounts, so usage bills to the login you pick. An agent can have several accounts
+  (a work Claude beside a personal one); each is its own environment applied to that agent's
+  process, with its own home folder (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, and so on) for agents that
+  have one. A chat runs under the account chosen when it was created; the default login is
+  unchanged. Agents pick accounts too: `create_workspace` and `add_workspace_agent` take
+  `account`, a workspace inherits its creator's account when it runs the same agent, and
+  `agent_accounts` lists them.
+
 - `send_to_workspace`, `update_workspace_settings`, `stop_workspace`, `add_workspace_agent` and
   `pin_workspaces` no longer report success when the app refused the request. A message to a
   workspace whose agent wasn't running used to answer "sent" and go nowhere. A closed chat is now

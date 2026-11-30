@@ -31,6 +31,8 @@ const acpConfigV1 = z.object({
   type: z.literal('acp'),
   /** Initial queued prompts to deliver once, before the first successful ACP session id is persisted. */
   initialQueue: z.array(initialQueuePromptSchema).optional(),
+  /** The agent account this chat runs under (see agent-accounts); absent runs the agent as usual. */
+  accountId: z.string().optional(),
 });
 
 export const conversationConfig = defineVersionedSchema()

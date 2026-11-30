@@ -1,5 +1,8 @@
 import { agentCliUpdatesSettingsContribution } from '@core/features/agent-clis/contributions/settings';
-import { defaultAgentSettingsContribution } from '@core/features/agents/contributions/settings';
+import {
+  agentAccountsSettingsContribution,
+  defaultAgentSettingsContribution,
+} from '@core/features/agents/contributions/settings';
 import {
   browserPreviewSettingsContribution,
   browserSettingsContribution,
@@ -42,6 +45,7 @@ export const appSettingsSchemaContributions = {
   tasks: taskSettingsContribution,
   files: filesSettingsContribution,
   defaultAgent: defaultAgentSettingsContribution,
+  agentAccounts: agentAccountsSettingsContribution,
   agentCliUpdates: agentCliUpdatesSettingsContribution,
   preferredConversationType: preferredConversationTypeSettingsContribution,
   followUpMode: followUpModeSettingsContribution,

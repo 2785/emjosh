@@ -97,6 +97,8 @@ export type CreateWorkspaceInput = {
    * preferences.
    */
   options?: Record<string, string | boolean>;
+  /** Agent account (id or name) the first conversation runs under; see agent_accounts. */
+  account?: string;
   /** Initiative to put the new workspace in. */
   initiativeId?: string;
   /** Its label in the initiative; the next free letter when omitted, none with null. */
@@ -207,6 +209,8 @@ export type WorkspaceControlDeps = {
     taskId: string;
     provider: string;
     options?: Record<string, string | boolean>;
+    /** The agent account the conversation runs under, if any. */
+    accountId?: string;
   } | null>;
   archiveWorkspace(projectId: string, taskId: string): Promise<void>;
   restoreWorkspace(projectId: string, taskId: string): Promise<void>;
@@ -234,8 +238,16 @@ export type WorkspaceControlDeps = {
       pushBranch?: boolean;
       /** Session settings for the first conversation, over the provider's saved preferences. */
       options?: Record<string, string | boolean>;
+      /** The caller's own account, used unless `account` names another (same agent only). */
+      inheritedAccountId?: string;
     }
   ): Promise<{ id: string; name: string; branch: string | null }>;
+  /** An agent account's id from its id or name; throws, listing the options, when unknown. */
+  resolveAgentAccount?(providerId: string, reference: string): Promise<string>;
+  /** Accounts by agent, with the names (not values) of the variables each sets. */
+  listAgentAccounts?(): Promise<
+    Record<string, { id: string; name: string; variables: string[] }[]>
+  >;
   onArchived?(caller: ControlCaller, workspaces: { id: string; name: string }[]): void;
   initiatives?: ControlInitiatives;
   /** The rest of the app, for whatever the dedicated operations don't cover. */
@@ -1009,6 +1021,9 @@ export class WorkspaceControlService {
       ...workspaceInput,
       provider,
       ...(Object.keys(options).length > 0 && { options }),
+      ...(context?.accountId && provider === context.provider
+        ? { inheritedAccountId: context.accountId }
+        : {}),
     });
     if (input.initiativeId) {
       const initiatives = this.requireInitiatives();
@@ -1394,6 +1409,7 @@ export class WorkspaceControlService {
       title?: string;
       prompt?: string;
       options?: Record<string, string | boolean>;
+      account?: string;
     }
   ) {
     const { workspace } = await this.targetWorkspace(caller, input.workspaceId);
@@ -1404,8 +1420,14 @@ export class WorkspaceControlService {
         title: input.title,
         prompt: input.prompt,
         options: input.options,
+        account: input.account,
       })),
     };
+  }
+
+  /** The agent accounts that exist, to pick from when creating a workspace or chat. */
+  async agentAccounts() {
+    return (await this.deps.listAgentAccounts?.()) ?? {};
   }
 
   /** Pins or unpins workspaces in the sidebar. */

@@ -1,0 +1,89 @@
+/**
+ * Agent accounts: extra logins for an agent (a work Claude beside a personal one), each its own
+ * environment applied to the agent's process, so usage bills to the account that was picked.
+ * An agent with no account picked runs as it always did.
+ */
+export type AgentAccount = {
+  /** Stable, lowercase slug; unique within its agent. */
+  id: string;
+  /** Shown in menus, e.g. "Work". */
+  name: string;
+  /** Variables set on the agent's process, e.g. { CLAUDE_CONFIG_DIR: '/Users/me/.claude-work' }. */
+  env: Record<string, string>;
+};
+
+/** Accounts by agent (provider id). */
+export type AgentAccounts = Record<string, AgentAccount[]>;
+
+/**
+ * The variable that points an agent at its own home folder (login, settings, history). A fresh
+ * folder is a separate login, so one binary serves several accounts. Agents without an entry log in
+ * through their own environment variables (an API key, a cloud profile) added to the account.
+ */
+export const AGENT_HOME_ENV_VARS: Readonly<Record<string, string>> = {
+  claude: 'CLAUDE_CONFIG_DIR',
+  codex: 'CODEX_HOME',
+  copilot: 'COPILOT_HOME',
+  kimi: 'KIMI_CODE_HOME',
+  kiro: 'KIRO_HOME',
+  mistral: 'VIBE_HOME',
+  qwen: 'QWEN_HOME',
+  pi: 'PI_CODING_AGENT_DIR',
+};
+
+export const agentHomeEnvVar = (providerId: string): string | undefined =>
+  AGENT_HOME_ENV_VARS[providerId];
+
+export function slugifyAccountName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
+
+/** An account by id or (case-insensitive) name. */
+export function findAgentAccount(
+  accounts: AgentAccounts | undefined,
+  providerId: string,
+  reference: string
+): AgentAccount | undefined {
+  const wanted = reference.trim().toLowerCase();
+  return accounts?.[providerId]?.find(
+    (account) => account.id === wanted || account.name.toLowerCase() === wanted
+  );
+}
+
+/** The environment an account adds to its agent's process; none for an unknown account. */
+export function agentAccountEnv(
+  accounts: AgentAccounts | undefined,
+  providerId: string,
+  accountId: string | undefined
+): Record<string, string> {
+  if (!accountId) return {};
+  return accounts?.[providerId]?.find((account) => account.id === accountId)?.env ?? {};
+}
+
+/**
+ * A new account for an agent: named, with its own home folder under `homeRoot` when the agent has
+ * a home variable (the folder is created at login). Throws when the name is unusable or taken.
+ */
+export function newAgentAccount(input: {
+  accounts: AgentAccounts | undefined;
+  providerId: string;
+  name: string;
+  /** Folder that holds one subfolder per account, e.g. ~/emjosh/agent-accounts. */
+  homeRoot: string;
+  env?: Record<string, string>;
+}): AgentAccount {
+  const name = input.name.trim();
+  const id = slugifyAccountName(name);
+  if (!id) throw new Error('An account needs a name.');
+  if (input.accounts?.[input.providerId]?.some((account) => account.id === id)) {
+    throw new Error(`There is already an account called "${name}" for this agent.`);
+  }
+  const homeVar = agentHomeEnvVar(input.providerId);
+  const home = `${input.homeRoot.replace(/[\\/]+$/, '')}/${input.providerId}/${id}`;
+  return { id, name, env: { ...(homeVar ? { [homeVar]: home } : {}), ...input.env } };
+}

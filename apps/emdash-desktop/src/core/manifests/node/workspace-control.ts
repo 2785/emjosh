@@ -47,6 +47,7 @@ import {
 import { workspaceRegistryTable as workspaces } from '@core/features/workspaces/api/node/registry/workspace-registry';
 import { getProvisionedWorkspaceBranch } from '@core/features/workspaces/api/node/workspace-branch';
 import { desktopWireContract } from '@core/manifests/shared/desktop-wire-contract';
+import { findAgentAccount } from '@core/primitives/agent-accounts/api/agent-accounts';
 import type { Project } from '@core/primitives/projects/api';
 import { resolveTaskBranchName } from '@core/primitives/tasks/api/resolve-task-branch-name';
 import { buildWorkspaceConfigFromPreset } from '@core/primitives/workspaces/api/build-workspace-config-from-preset';
@@ -194,6 +195,18 @@ export async function startWorkspaceControl(
     new Error(error.message ?? error.type);
   const log = extras.logger;
   const initiatives = getInitiativesService(db);
+  const resolveAgentAccount = async (providerId: string, reference: string): Promise<string> => {
+    const accounts = await appSettings.get('agentAccounts');
+    const account = findAgentAccount(accounts, providerId, reference);
+    if (account) return account.id;
+    const names = (accounts[providerId] ?? []).map((candidate) => candidate.name);
+    throw new Error(
+      `No ${providerId} account called "${reference}". ` +
+        (names.length
+          ? `Its accounts: ${names.join(', ')}.`
+          : 'It has none; add one in Settings, Agents.')
+    );
+  };
 
   const taskNames = async (ids: string[]) =>
     new Map(
@@ -452,6 +465,22 @@ export async function startWorkspaceControl(
       return current ? toControlPr(current) : null;
     },
 
+    resolveAgentAccount,
+
+    async listAgentAccounts() {
+      const accounts = await appSettings.get('agentAccounts');
+      return Object.fromEntries(
+        Object.entries(accounts).map(([providerId, list]) => [
+          providerId,
+          list.map((account) => ({
+            id: account.id,
+            name: account.name,
+            variables: Object.keys(account.env),
+          })),
+        ])
+      );
+    },
+
     async callerContext(conversationId) {
       const [row] = await db
         .select({
@@ -463,11 +492,12 @@ export async function startWorkspaceControl(
         .where(eq(conversations.id, conversationId))
         .limit(1);
       if (!row?.taskId) return null;
-      const options = row.config?.type === 'acp' ? row.config.options : undefined;
+      const acp = row.config?.type === 'acp' ? row.config : undefined;
       return {
         taskId: row.taskId,
         provider: row.provider ?? 'claude',
-        ...(options && { options }),
+        ...(acp?.options && { options: acp.options }),
+        ...(acp?.accountId && { accountId: acp.accountId }),
       };
     },
 
@@ -583,6 +613,9 @@ export async function startWorkspaceControl(
         providerId: provider,
       });
       const options = { ...preferences.acp.options, ...input.options };
+      const accountId = input.account
+        ? await resolveAgentAccount(provider, input.account)
+        : input.inheritedAccountId;
       const taskId = crypto.randomUUID();
       const prompt = input.prompt?.trim();
       const conversationId = crypto.randomUUID();
@@ -602,6 +635,7 @@ export async function startWorkspaceControl(
                   initialQueue: [{ text: prompt }],
                   type: 'acp' as const,
                   ...(Object.keys(options).length > 0 && { options }),
+                  ...(accountId && { accountId }),
                 },
               }
             : {}),
@@ -662,6 +696,7 @@ export async function startWorkspaceControl(
           throw new Error(`The chat's agent session could not start: ${started.error.type}`);
         }
       },
+      resolveAccount: resolveAgentAccount,
       projectIdOf: async (taskId) => {
         const [row] = await db
           .select({ projectId: tasks.projectId })

@@ -17,6 +17,8 @@ export type WorkspaceConversationsDeps = {
   projectIdOf(taskId: string): Promise<string | null>;
   /** Starts a chat's agent session (resuming it) when it isn't running; throws on failure. */
   startSession?(conversationId: string): Promise<void>;
+  /** An agent account's id from its id or name; throws when unknown. */
+  resolveAccount?(providerId: string, reference: string): Promise<string>;
 };
 
 export type PromptPlacement = 'auto' | 'queue' | 'steer' | 'interrupt';
@@ -169,10 +171,15 @@ export class WorkspaceConversations {
       title?: string;
       prompt?: string;
       options?: Record<string, string | boolean>;
+      /** Agent account (id or name) the chat runs under. */
+      account?: string;
     }
   ): Promise<{ conversationId: string; provider: string }> {
     const projectId = await this.deps.projectIdOf(taskId);
     if (!projectId) throw new Error('Unknown workspace.');
+    const accountId = input.account
+      ? await this.deps.resolveAccount?.(input.provider, input.account)
+      : undefined;
     const existing = await this.deps.taskConversations(taskId);
     const preferences = (await this.deps.appApi.read('conversations.providerSettings.model.value', {
       host: LOCAL_HOST,
@@ -188,6 +195,7 @@ export class WorkspaceConversations {
       provider: input.provider,
       title: input.title?.trim() || `${input.provider} (${existing.length + 1})`,
       type: 'acp',
+      ...(accountId && { accountId }),
       ...(Object.keys(options).length > 0 && { options }),
       ...(prompt && { initialQueue: [{ text: prompt }] }),
       initialSize: { cols: 120, rows: 30 },

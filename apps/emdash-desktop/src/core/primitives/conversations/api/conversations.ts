@@ -117,6 +117,8 @@ export type CreateConversationParams = {
   initialSize?: { cols: number; rows: number };
   initialPrompt?: string;
   initialQueue?: InitialQueuePrompt[];
+  /** The agent account (see agent-accounts) an ACP chat runs under; none runs the agent as usual. */
+  accountId?: string;
   /** Transport type: 'pty' (default) uses the terminal/PTY path; 'acp' uses the Agent Client Protocol. */
   type?: ConversationType;
 };
