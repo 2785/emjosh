@@ -41,6 +41,7 @@ export const CONTROL_MCP_INSTRUCTIONS = `You are running in an Emjosh workspace:
 - Anything else the Emjosh app can do (its settings, automations, MCP servers, skills, prompt library, project settings, conversations, terminals, pull requests, and so on) is reachable through the app API: find operations with app_api_list, read their input with app_api_describe, then app_api_call or app_api_read. Use the dedicated tools above where one fits. Confirm with the user before anything destructive (deleting projects, workspaces, conversations, files or automations) they did not explicitly ask for.
 - To look at a web page (docs, a deployed site, a local dev server, a UI you built), use the browser_* tools instead of a separate browser CLI: browser_open, then browser_snapshot to read it and browser_click / browser_type to act on elements by ref. Pages are yours alone, hidden, and use a separate Agent profile, so they are signed out of the user's accounts; browser_show lets the user watch or sign in.
 - When the user names an agent, model or effort for a workspace ("antigravity on neon, high effort", "Opus 5.5"), pass provider and options to create_workspace; left out, the workspace inherits your model and effort or the agent's saved defaults. Check the workspace's settings in the app (conversations.acp.session.config) if it matters.
+- When the user asks what is going on across their workspaces, or what to look at, call workspace_digest: it lists every open workspace most pressing first, with why each needs a look and the end of its last report. Summarise it for them, then act on what they decide (send_to_workspace, workspace_settings, archive_workspaces, post_message to leads).
 - Whenever you name a workspace to the user (in any message, including a short label such as a letter), write it as a markdown link with the workspace scheme, \`[<workspace name>](emjosh://workspace/<workspace id>)\`, which the chat shows as a clickable chip that opens it; use the id from list_workspaces or current_workspace, never a guessed one. To find which workspace the user means (a PR/MR, branch, ticket, or description), call find_workspaces.
 - If current_workspace returns null, you are not running inside an Emjosh workspace, and the points above about workspaces and initiatives don't apply.`;
 
@@ -691,6 +692,23 @@ export function buildControlMcpServer(
       },
     },
     async (input) => json(await service.addWorkspaceAgent(caller, input))
+  );
+
+  server.registerTool(
+    'workspace_digest',
+    {
+      description:
+        'Where every open workspace stands, most pressing first: status, last activity, the end of ' +
+        "its latest report, its pull request, and why it needs a look ('stuck' on an approval, " +
+        "'waiting-for-approval', 'errored', 'unread-result', 'done-but-open', 'stale'). Start here " +
+        'to tell the user what is going on and what to look at; follow up with send_to_workspace, ' +
+        'workspace_settings or archive_workspaces.',
+      inputSchema: {
+        projectId: z.string().optional().describe('Only workspaces of this project.'),
+        includeArchived: z.boolean().optional(),
+      },
+    },
+    async (input) => json(await service.workspaceDigest(input))
   );
 
   server.registerTool(

@@ -16,6 +16,7 @@ import {
 import { ensureUniqueTaskDisplayName, isRandomTaskName } from '@core/features/tasks/api/task-names';
 import type { AppApi } from './app-api';
 import type { PromptPlacement, WorkspaceConversations } from './workspace-conversations';
+import { buildDigest, type DigestFacts } from './workspace-digest';
 
 /**
  * Workspace control: what an agent (inside Emjosh today, any MCP client later) can do with
@@ -256,6 +257,10 @@ export type WorkspaceControlDeps = {
   browser?: AgentBrowserPort;
   /** Operations on workspaces' agent chats: settings, messages, stopping, new agents. */
   conversations?: WorkspaceConversations;
+  /** What the app knows about each workspace's agent chats, for the digest. */
+  workspaceFacts?(
+    workspaces: { id: string; projectId: string }[]
+  ): Promise<Record<string, DigestFacts>>;
 };
 
 function baseName(path: string): string {
@@ -1422,6 +1427,27 @@ export class WorkspaceControlService {
         options: input.options,
         account: input.account,
       })),
+    };
+  }
+
+  /**
+   * Where every open workspace stands, most pressing first: its status, last report, and why it
+   * needs a look (stuck on an approval, errored, finished unread, merged but open, stale).
+   */
+  async workspaceDigest(filter: { projectId?: string; includeArchived?: boolean }) {
+    const workspaces = await this.listWorkspaces(filter);
+    const facts = await (this.deps.workspaceFacts?.(
+      workspaces.map(({ id, projectId }) => ({ id, projectId }))
+    ) ?? Promise.resolve({}));
+    const entries = buildDigest(workspaces, facts, Date.now());
+    return {
+      generatedAt: new Date().toISOString(),
+      counts: {
+        total: entries.length,
+        needAttention: entries.filter((entry) => entry.attention.length > 0).length,
+        working: entries.filter((entry) => entry.agentStatus === 'working').length,
+      },
+      workspaces: entries,
     };
   }
 

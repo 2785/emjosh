@@ -26,6 +26,7 @@ import { createProjectFromRemote } from '@core/features/projects/node/operations
 import { formatTaskDisplayName, normalizeTaskName } from '@core/features/tasks/api/task-names';
 import { generateRandom } from '@core/features/tasks/node/name-generation/generateTaskName';
 import { AppApi, appApiCatalog, type AppWire } from '@core/features/workspace-control/node/app-api';
+import { lastAssistantMessage } from '@core/features/workspace-control/node/last-message';
 import {
   startControlMcpEndpoint,
   type ControlMcpEndpoint,
@@ -38,6 +39,7 @@ import {
   WorkspaceControlService,
 } from '@core/features/workspace-control/node/workspace-control-service';
 import { WorkspaceConversations } from '@core/features/workspace-control/node/workspace-conversations';
+import type { DigestFacts } from '@core/features/workspace-control/node/workspace-digest';
 import { setWorkspaceSearch } from '@core/features/workspace-control/node/workspace-search-registry';
 import { WorkspaceSearchService } from '@core/features/workspace-control/node/workspace-search-service';
 import {
@@ -488,6 +490,76 @@ export async function startWorkspaceControl(
           })),
         ])
       );
+    },
+
+    async workspaceFacts(workspaces) {
+      if (workspaces.length === 0) return {};
+      const rows = await db
+        .select({
+          id: conversations.id,
+          taskId: conversations.taskId,
+          type: conversations.type,
+          agentStatus: conversations.agentStatus,
+          seen: conversations.agentStatusSeen,
+        })
+        .from(conversations)
+        .where(
+          inArray(
+            conversations.taskId,
+            workspaces.map((workspace) => workspace.id)
+          )
+        )
+        .orderBy(asc(conversations.createdAt));
+      type Live = {
+        lifecycle?: string;
+        isGenerating?: boolean;
+        pendingPermissionCount?: number;
+        lastTurnErrored?: boolean;
+        queuedPromptCount?: number;
+      };
+      const first = workspaces[0]!;
+      const live = await deps
+        .appApi!.read('conversations.acp.sessions.list', {
+          host: 'local:local',
+          projectId: first.projectId,
+          taskId: first.id,
+        })
+        .then((sessions) => (sessions ?? {}) as Record<string, Live>)
+        .catch(() => ({}) as Record<string, Live>);
+      const byTask = new Map<string, typeof rows>();
+      for (const row of rows) {
+        if (row.taskId) byTask.set(row.taskId, [...(byTask.get(row.taskId) ?? []), row]);
+      }
+      const history = extras.transcripts?.acpHistory;
+      const entries = await Promise.all(
+        workspaces.map(async ({ id }) => {
+          const chats = (byTask.get(id) ?? []).filter((chat) => chat.type === 'acp');
+          const latest = chats.at(-1);
+          const lastMessage =
+            latest && history
+              ? await lastAssistantMessage(join(history, `${latest.id}.json`))
+              : undefined;
+          const facts: DigestFacts = {
+            unread: chats.some((chat) => chat.agentStatus !== null && chat.seen === 0),
+            sessions: chats.flatMap((chat) => {
+              const session = live[chat.id];
+              return session && session.lifecycle !== 'closed'
+                ? [
+                    {
+                      generating: session.isGenerating === true,
+                      pendingPermissions: session.pendingPermissionCount ?? 0,
+                      turnErrored: session.lastTurnErrored === true,
+                      queuedPrompts: session.queuedPromptCount ?? 0,
+                    },
+                  ]
+                : [];
+            }),
+            ...(lastMessage && { lastMessage }),
+          };
+          return [id, facts] as const;
+        })
+      );
+      return Object.fromEntries(entries);
     },
 
     async callerContext(conversationId) {
