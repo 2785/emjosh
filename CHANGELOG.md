@@ -3,6 +3,19 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.45 — 2026-12-02
+
+- Related reviews on workspaces. `list_workspaces` and `workspace_digest` now carry `reviews`: every
+  pull request (GitHub) and merge request (GitLab) the app found for a workspace's branch, split by
+  provider, each with repository, number, URL, title, state, reviewers' verdict, checks or pipeline
+  status, and when it was last updated and refreshed. The digest flags a workspace whose reviews are
+  all merged or closed but is still open (`done-but-open`), an open review with no activity for 3+
+  days (`review-idle`), and failing checks (`checks-failing`).
+- GitLab merge requests were always null because no GitLab account was connected: the app already
+  syncs GitLab, but only with credentials. *Settings, Integrations, GitLab* now has **Import from
+  glab**, which connects the GitLab hosts your `glab` CLI is logged in to, using the personal access
+  token it holds (a host whose token glab keeps in a keyring is skipped).
+
 ## 0.1.44 — 2026-12-02
 
 - `create_workspace` takes `inPlace`: the workspace runs in the project folder itself, with no new git

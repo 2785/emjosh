@@ -13,6 +13,8 @@ export function createIntegrationsWireController(): Controller {
         displayName,
         authMethodId,
       }),
+    importCliAccounts: ({ integrationId }) =>
+      integrationOperations.importCliAccounts(integrationId),
     startDeviceFlow: ({ integrationId, accountId }) =>
       integrationOperations.startDeviceFlow(integrationId, accountId),
     completeDeviceFlow: ({ flowId }, meta) =>

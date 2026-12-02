@@ -20,7 +20,9 @@ export type AttentionFlag =
   | 'waiting-for-approval'
   | 'errored'
   | 'unread-result'
+  | 'checks-failing'
   | 'done-but-open'
+  | 'review-idle'
   | 'stale';
 
 export type DigestEntry = Pick<
@@ -36,6 +38,7 @@ export type DigestEntry = Pick<
   | 'label'
   | 'markedDone'
   | 'pullRequest'
+  | 'reviews'
   | 'initiativeActivity'
 > & {
   /** Why it needs a look, most pressing first; empty when nothing does. */
@@ -47,14 +50,18 @@ export type DigestEntry = Pick<
 export const STUCK_AFTER_MS = 10 * 60 * 1000;
 /** An idle, unfinished workspace untouched for this long is stale. */
 export const STALE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
+/** An open review nobody has touched for this long is idle. */
+export const REVIEW_IDLE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 
 const PRIORITY: Record<AttentionFlag, number> = {
   stuck: 0,
   'waiting-for-approval': 1,
   errored: 2,
   'unread-result': 3,
-  'done-but-open': 4,
-  stale: 5,
+  'checks-failing': 4,
+  'done-but-open': 5,
+  'review-idle': 6,
+  stale: 7,
 };
 
 /** `lastActivityAt` is a UTC "YYYY-MM-DD HH:MM:SS" or ISO string. */
@@ -73,11 +80,14 @@ function describeAge(ms: number): string {
   return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} days`;
 }
 
+const reviewName = (review: { repository: string; number?: number; provider: string }) =>
+  `${review.repository}${review.number ? (review.provider === 'gitlab' ? `!${review.number}` : `#${review.number}`) : ''}`;
+
 /** The reasons a workspace needs the user's attention, most pressing first. */
 export function attentionFor(
   workspace: Pick<
     ControlWorkspace,
-    'agentStatus' | 'lastActivityAt' | 'markedDone' | 'pullRequest' | 'archived'
+    'agentStatus' | 'lastActivityAt' | 'markedDone' | 'pullRequest' | 'reviews' | 'archived'
   >,
   facts: DigestFacts | undefined,
   now: number
@@ -105,11 +115,36 @@ export function attentionFor(
   if (facts?.unread && workspace.agentStatus === 'completed') {
     flags.push({ flag: 'unread-result', why: 'finished, and its result hasn’t been looked at' });
   }
+  const reviews = [...(workspace.reviews?.github ?? []), ...(workspace.reviews?.gitlab ?? [])];
+  const failing = reviews.filter(
+    (review) => review.state !== 'merged' && review.checks === 'failing'
+  );
+  if (failing.length > 0) {
+    flags.push({
+      flag: 'checks-failing',
+      why: `checks are failing on ${failing.map(reviewName).join(', ')}`,
+    });
+  }
   const prState = workspace.pullRequest?.state;
-  if (!workspace.archived && (prState === 'merged' || prState === 'closed')) {
+  const allReviewsDone =
+    reviews.length > 0 && reviews.every((r) => r.state === 'merged' || r.state === 'closed');
+  if (!workspace.archived && (prState === 'merged' || prState === 'closed' || allReviewsDone)) {
+    const states = [...new Set(reviews.map((review) => review.state))].join('/');
     flags.push({
       flag: 'done-but-open',
-      why: `its pull request is ${prState} but the workspace is still open`,
+      why: `its ${states || prState} review${reviews.length > 1 ? 's are' : ' is'} done but the workspace is still open`,
+    });
+  }
+  const idle = reviews.filter((review) => {
+    if (review.state !== 'open' && review.state !== 'draft') return false;
+    const reviewAge = ageMs(review.updatedAt, now);
+    return reviewAge !== null && reviewAge >= REVIEW_IDLE_AFTER_MS;
+  });
+  if (!workspace.archived && idle.length > 0) {
+    const oldest = Math.max(...idle.map((review) => ageMs(review.updatedAt, now) ?? 0));
+    flags.push({
+      flag: 'review-idle',
+      why: `${idle.map(reviewName).join(', ')} open with no activity for ${describeAge(oldest)}`,
     });
   }
   const working = workspace.agentStatus === 'working' || facts?.sessions.some((s) => s.generating);
@@ -146,6 +181,7 @@ export function buildDigest(
       ...(workspace.label && { label: workspace.label }),
       ...(workspace.markedDone && { markedDone: workspace.markedDone }),
       pullRequest: workspace.pullRequest,
+      ...(workspace.reviews && { reviews: workspace.reviews }),
       ...(workspace.initiativeActivity && { initiativeActivity: workspace.initiativeActivity }),
       attention: attentionFor(workspace, f, now),
       ...(f?.lastMessage && { lastMessage: f.lastMessage }),

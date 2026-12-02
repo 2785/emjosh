@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ControlWorkspace } from './workspace-control-service';
+import type { ControlReview, ControlWorkspace } from './workspace-control-service';
 import {
+  REVIEW_IDLE_AFTER_MS,
   STALE_AFTER_MS,
   STUCK_AFTER_MS,
   attentionFor,
@@ -103,6 +104,78 @@ describe('attentionFor', () => {
     const iso = new Date(NOW - STALE_AFTER_MS - 3_600_000).toISOString();
     const plain = iso.slice(0, 19).replace('T', ' ');
     expect(flagsOf(workspace({ lastActivityAt: plain }), facts(), NOW)).toEqual(['stale']);
+  });
+
+  const review = (overrides: Partial<ControlReview> = {}): ControlReview => ({
+    provider: 'gitlab',
+    repository: 'synctera/payback',
+    number: 1329,
+    url: 'https://gitlab.com/synctera/payback/-/merge_requests/1329',
+    title: 'Fix it',
+    state: 'open',
+    updatedAt: ago(60_000),
+    ...overrides,
+  });
+
+  it('reads related reviews: failing checks, all done, and idle open ones', () => {
+    const failing = attentionFor(
+      workspace({ reviews: { github: [], gitlab: [review({ checks: 'failing' })] } }),
+      facts(),
+      NOW
+    );
+    expect(failing).toEqual([
+      { flag: 'checks-failing', why: 'checks are failing on synctera/payback!1329' },
+    ]);
+
+    const done = attentionFor(
+      workspace({
+        reviews: {
+          github: [review({ provider: 'github', number: 7, state: 'merged' })],
+          gitlab: [review({ state: 'closed' })],
+        },
+      }),
+      facts(),
+      NOW
+    );
+    expect(done.map((item) => item.flag)).toEqual(['done-but-open']);
+
+    // One merged and one still open is not done.
+    const mixed = flagsOf(
+      workspace({
+        reviews: { github: [], gitlab: [review({ state: 'merged' }), review({ number: 2 })] },
+      }),
+      facts(),
+      NOW
+    );
+    expect(mixed).toEqual([]);
+
+    const idle = attentionFor(
+      workspace({
+        reviews: {
+          github: [],
+          gitlab: [review({ updatedAt: ago(REVIEW_IDLE_AFTER_MS + 3_600_000) })],
+        },
+      }),
+      facts(),
+      NOW
+    );
+    expect(idle[0]).toMatchObject({ flag: 'review-idle' });
+    expect(idle[0]!.why).toContain('synctera/payback!1329');
+  });
+
+  it('names GitHub reviews with # and GitLab ones with !', () => {
+    const why = attentionFor(
+      workspace({
+        reviews: {
+          github: [review({ provider: 'github', repository: 'a/b', number: 5, checks: 'failing' })],
+          gitlab: [review({ checks: 'failing' })],
+        },
+      }),
+      facts(),
+      NOW
+    )[0]!.why;
+    expect(why).toContain('a/b#5');
+    expect(why).toContain('synctera/payback!1329');
   });
 
   it('orders several reasons most pressing first', () => {
