@@ -33,6 +33,27 @@ export type ControlPullRequest = {
   state: 'open' | 'merged' | 'closed' | 'draft';
 };
 
+/** One pull request (GitHub) or merge request (GitLab) tied to a workspace's branch. */
+export type ControlReview = {
+  provider: string;
+  /** `owner/name` (GitHub) or `group/project` (GitLab). */
+  repository: string;
+  number?: number;
+  url: string;
+  title: string;
+  state: 'open' | 'merged' | 'closed' | 'draft';
+  /** The reviewers' verdict where the provider reports one, e.g. approved. */
+  reviewDecision?: string;
+  /** The combined state of its checks or pipeline. */
+  checks?: 'passing' | 'failing' | 'pending';
+  updatedAt: string;
+  /** When the app last fetched its details. */
+  refreshedAt?: string;
+};
+
+/** A workspace's reviews by provider; a workspace can have several of each, across repos. */
+export type ControlReviews = { github: ControlReview[]; gitlab: ControlReview[] };
+
 export type ControlWorkspace = {
   id: string;
   name: string;
@@ -53,6 +74,11 @@ export type ControlWorkspace = {
   /** The user or the lead marked the workspace done (its task status). */
   markedDone?: boolean;
   pullRequest: ControlPullRequest | null;
+  /**
+   * Every pull request and merge request the app found for its branch, by provider (the one
+   * above is the current of them). Absent when there are none.
+   */
+  reviews?: ControlReviews;
   /**
    * The order its initiative's workspaces should land in, from what they declared they depend
    * on. Absent unless the workspace is part of a dependency (it depends on one, or one depends
@@ -209,6 +235,8 @@ export type WorkspaceControlDeps = {
     projectId?: string;
     includeArchived: boolean;
   }): Promise<Omit<ControlWorkspace, 'pullRequest'>[]>;
+  /** Every review found for a branch, across the project's repositories and providers. */
+  reviewsForBranch?(projectId: string, branch: string): Promise<ControlReview[]>;
   pullRequestForBranch(projectId: string, branch: string): Promise<ControlPullRequest | null>;
   /** `options`: the conversation's own session settings, such as its permission mode. */
   callerContext(conversationId: string): Promise<{
@@ -379,6 +407,7 @@ export class WorkspaceControlService {
       includeArchived: filter.includeArchived ?? false,
     });
     const pullRequests = new Map<string, Promise<ControlPullRequest | null>>();
+    const reviews = new Map<string, Promise<ControlReviews | undefined>>();
     const activity = await this.initiativeActivity(rows);
     const workspaces = await Promise.all(
       rows.map(async (row) => {
@@ -387,6 +416,9 @@ export class WorkspaceControlService {
           ...row,
           link: workspaceChip(row.id, row.name, row.label),
           pullRequest: await this.pullRequestOf(row, pullRequests),
+          ...(await this.reviewsOf(row, reviews).then((found) =>
+            found ? { reviews: found } : {}
+          )),
           ...(latest && { initiativeActivity: latest }),
         };
       })
@@ -396,6 +428,31 @@ export class WorkspaceControlService {
       const order = orders.get(workspace.id);
       return order ? { ...workspace, dependencyOrder: order } : workspace;
     });
+  }
+
+  private reviewsOf(
+    row: { id: string; projectId: string; branch: string | null },
+    cache: Map<string, Promise<ControlReviews | undefined>>
+  ): Promise<ControlReviews | undefined> {
+    let pending = cache.get(row.id);
+    if (!pending) {
+      pending =
+        row.branch && this.deps.reviewsForBranch
+          ? this.deps
+              .reviewsForBranch(row.projectId, row.branch)
+              .then((found): ControlReviews | undefined =>
+                found.length === 0
+                  ? undefined
+                  : {
+                      github: found.filter((review) => review.provider === 'github'),
+                      gitlab: found.filter((review) => review.provider === 'gitlab'),
+                    }
+              )
+              .catch(() => undefined)
+          : Promise.resolve(undefined);
+      cache.set(row.id, pending);
+    }
+    return pending;
   }
 
   private pullRequestOf(

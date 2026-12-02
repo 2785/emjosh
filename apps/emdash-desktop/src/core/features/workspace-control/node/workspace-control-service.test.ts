@@ -418,6 +418,30 @@ describe('WorkspaceControlService', () => {
     );
   });
 
+  it('lists every review of a workspace’s branch, split by provider', async () => {
+    const { service, deps } = setup([
+      workspace({ id: 'a', branch: 'feat' }),
+      workspace({ id: 'b' }),
+    ]);
+    const mr = {
+      provider: 'gitlab',
+      repository: 'synctera/payback',
+      number: 1329,
+      url: 'https://gitlab.com/synctera/payback/-/merge_requests/1329',
+      title: 'Fix it',
+      state: 'open' as const,
+      updatedAt: '2026-12-01T00:00:00Z',
+    };
+    const pr = { ...mr, provider: 'github', repository: 'me/repo', number: 3, url: 'u' };
+    (deps as WorkspaceControlDeps).reviewsForBranch = async (_project, branch) =>
+      branch === 'feat' ? [mr, pr] : [];
+
+    const [a, b] = await service.listWorkspaces({});
+
+    expect(a!.reviews).toEqual({ github: [pr], gitlab: [mr] });
+    expect(b!.reviews).toBeUndefined();
+  });
+
   it('digests the open workspaces with facts from the app, most pressing first', async () => {
     const { service, deps } = setup([
       workspace({ id: 'quiet', name: 'Quiet' }),

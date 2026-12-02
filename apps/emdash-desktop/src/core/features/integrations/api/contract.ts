@@ -72,6 +72,13 @@ export const integrationsContract = defineContract({
     }),
     output: z.custom<ConnectResult>(),
   }),
+  /** Connects the accounts a provider's own CLI is logged in to (GitLab: glab). */
+  importCliAccounts: procedure({
+    input: z.object({ integrationId: z.string() }),
+    output: z.custom<
+      { success: true; importedAccountIds: string[] } | { success: false; error: string }
+    >(),
+  }),
   disconnect: procedure({
     input: z.object({ integrationId: z.string(), accountId: z.string().min(1) }),
     output: z.custom<DisconnectResult>(),

@@ -1,12 +1,17 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import type { IntegrationCredentials } from '@emdash/plugins/integrations';
 import { integrationPluginRegistry } from '@emdash/plugins/integrations';
 import { log } from '@emdash/shared/logger';
 import type { ProviderAccountsByProvider } from '@core/primitives/provider-accounts/api';
 import { getProviderAccountService } from '@core/services/provider-accounts/node/provider-account-service';
 import type { IntegrationConnectOptions } from '../api/contract';
+import { importGlabAccounts } from './glab-account-import';
 import { getIntegrationConnectionService } from './integration-connection-service';
 import { getIntegrationDeviceFlowService } from './integration-device-flow-service';
 import { buildIntegrationProviderDescriptors } from './integration-payload-builder';
+
+const execFileAsync = promisify(execFile);
 
 export const integrationOperations = {
   listProviders: async () => buildIntegrationProviderDescriptors(),
@@ -32,6 +37,21 @@ export const integrationOperations = {
       return { success: false as const, error: 'Use this integration’s sign-in flow to connect.' };
     }
     return getIntegrationConnectionService().connect(integrationId, credentials, options);
+  },
+
+  importCliAccounts: async (integrationId: string) => {
+    if (integrationId !== 'gitlab') {
+      return { success: false as const, error: 'This integration has no CLI to import from.' };
+    }
+    return importGlabAccounts({
+      exec: (file, args, options) => execFileAsync(file, args, options),
+      connect: async (credentials) => {
+        const result = await getIntegrationConnectionService().connect('gitlab', credentials, {});
+        return result.success
+          ? { success: true as const, accountId: result.accountId }
+          : { success: false as const, error: result.error };
+      },
+    });
   },
 
   startDeviceFlow: (integrationId: string, accountId?: string) =>

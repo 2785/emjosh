@@ -34,6 +34,7 @@ import {
 import { hasGitRemote } from '@core/features/workspace-control/node/repository-remotes';
 import {
   type ControlPullRequest,
+  type ControlReview,
   humanizeSlug,
   type WorkspaceControlDeps,
   WorkspaceControlService,
@@ -113,6 +114,45 @@ function toControlPr(pr: {
     ...(Number.isFinite(number) && number > 0 ? { number } : {}),
     state:
       pr.status === 'open' && pr.isDraft ? 'draft' : (pr.status as ControlPullRequest['state']),
+  };
+}
+
+const CHECKS: Record<string, ControlReview['checks']> = {
+  SUCCESS: 'passing',
+  FAILURE: 'failing',
+  ERROR: 'failing',
+  PENDING: 'pending',
+  EXPECTED: 'pending',
+};
+
+function toControlReview(pr: {
+  url: string;
+  provider: string;
+  repositoryUrl: string;
+  title: string;
+  status: string;
+  isDraft: boolean;
+  identifier: string | null;
+  reviewDecision: string | null;
+  checkSummary?: string | null;
+  updatedAt: string;
+  metadataFetchedAt?: number | null;
+}): ControlReview {
+  let repository = pr.repositoryUrl;
+  try {
+    repository = new URL(pr.repositoryUrl).pathname.replace(/^\/+|\.git$/g, '');
+  } catch {
+    // Not a URL (an SSH remote): the raw reference is still the best name.
+  }
+  const checks = pr.checkSummary ? CHECKS[pr.checkSummary] : undefined;
+  return {
+    ...toControlPr(pr),
+    provider: pr.provider,
+    repository,
+    ...(pr.reviewDecision && { reviewDecision: pr.reviewDecision }),
+    ...(checks && { checks }),
+    updatedAt: pr.updatedAt,
+    ...(pr.metadataFetchedAt && { refreshedAt: new Date(pr.metadataFetchedAt).toISOString() }),
   };
 }
 
@@ -206,6 +246,17 @@ export async function startWorkspaceControl(
     new Error(error.message ?? error.type);
   const log = extras.logger;
   const initiatives = getInitiativesService(db);
+  /** Every pull or merge request for a branch, across the project's repositories. */
+  const branchPullRequests = async (projectId: string, branch: string) => {
+    const repositoryUrls =
+      await extras.pullRequestsRegistration.repositoryUrlsForProject(projectId);
+    const found = [];
+    for (const repositoryUrl of repositoryUrls) {
+      const result = await extras.pullRequests.getPullRequestsForBranch({ repositoryUrl, branch });
+      if (result.success) found.push(...result.data.prs);
+    }
+    return found;
+  };
   const resolveAgentAccount = async (providerId: string, reference: string): Promise<string> => {
     const accounts = await appSettings.get('agentAccounts');
     const account = findAgentAccount(accounts, providerId, reference);
@@ -462,18 +513,12 @@ export async function startWorkspaceControl(
     },
 
     async pullRequestForBranch(projectId, branch) {
-      const repositoryUrls =
-        await extras.pullRequestsRegistration.repositoryUrlsForProject(projectId);
-      const found = [];
-      for (const repositoryUrl of repositoryUrls) {
-        const result = await extras.pullRequests.getPullRequestsForBranch({
-          repositoryUrl,
-          branch,
-        });
-        if (result.success) found.push(...result.data.prs);
-      }
-      const current = selectCurrentPr(found);
+      const current = selectCurrentPr(await branchPullRequests(projectId, branch));
       return current ? toControlPr(current) : null;
+    },
+
+    async reviewsForBranch(projectId, branch) {
+      return (await branchPullRequests(projectId, branch)).map(toControlReview);
     },
 
     resolveAgentAccount,
