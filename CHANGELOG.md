@@ -3,6 +3,14 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.43 — 2026-12-02
+
+- New `workspace_digest` tool: where every open workspace stands, most pressing first, with the end
+  of its last report and why it needs a look (stuck on an approval for 10+ minutes, waiting for
+  approval, last turn errored, finished with an unread result, pull request merged but still open,
+  untouched for 3+ days). It is the basis for a "meta" workspace that tells you what to look at and
+  relays your decisions to the other workspaces and leads.
+
 ## 0.1.42 — 2026-11-30
 
 - Workspaces running under a non-default agent account get a coloured dot in the sidebar (one per

@@ -410,6 +410,37 @@ describe('WorkspaceControlService', () => {
     });
   });
 
+  it('digests the open workspaces with facts from the app, most pressing first', async () => {
+    const { service, deps } = setup([
+      workspace({ id: 'quiet', name: 'Quiet' }),
+      workspace({ id: 'stuck', name: 'Stuck', lastActivityAt: '2020-01-01 00:00:00' }),
+    ]);
+    (deps as WorkspaceControlDeps).workspaceFacts = async () => ({
+      stuck: {
+        unread: false,
+        sessions: [
+          { generating: false, pendingPermissions: 1, turnErrored: false, queuedPrompts: 0 },
+        ],
+        lastMessage: 'Waiting on you.',
+      },
+    });
+
+    const digest = await service.workspaceDigest({});
+
+    expect(digest.workspaces.map((entry) => entry.id)).toEqual(['stuck', 'quiet']);
+    expect(digest.workspaces[0]).toMatchObject({
+      lastMessage: 'Waiting on you.',
+      attention: [{ flag: 'stuck', why: expect.stringContaining('waiting') }],
+    });
+    expect(digest.workspaces[0]!.attention).toHaveLength(1);
+    expect(digest.counts).toEqual({ total: 2, needAttention: 1, working: 0 });
+  });
+
+  it('digests without app facts too', async () => {
+    const { service } = setup([workspace({ id: 'a' })]);
+    expect((await service.workspaceDigest({})).workspaces).toHaveLength(1);
+  });
+
   it("runs a new workspace under the caller's agent account (same agent only), unless it names another", async () => {
     const { service, deps } = setup([workspace({ id: 'self' })]);
     deps.callerContext.mockResolvedValue({

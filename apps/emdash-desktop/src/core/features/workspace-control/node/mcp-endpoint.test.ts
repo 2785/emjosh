@@ -207,6 +207,7 @@ describe('control MCP endpoint', () => {
       'unsubscribe',
       'update_workspace_settings',
       'wait_for_messages',
+      'workspace_digest',
       'workspace_settings',
     ]);
     // Clients such as Claude Code put these into the agent's system prompt.
