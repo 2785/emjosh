@@ -3,6 +3,12 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.44 — 2026-12-02
+
+- `create_workspace` takes `inPlace`: the workspace runs in the project folder itself, with no new git
+  worktree or branch, and the folder needn't be a repository with commits. For workspaces that don't
+  change code, such as a meta workspace that watches the others.
+
 ## 0.1.43 — 2026-12-02
 
 - New `workspace_digest` tool: where every open workspace stands, most pressing first, with the end

@@ -672,11 +672,30 @@ export async function startWorkspaceControl(
       const repoPath = await repositoryPath(input.projectId);
       if (!repoPath) throw new Error('Only local projects are supported for now.');
       const projectSettings = await appSettings.get('project');
-      const fromBranch = input.baseBranch
-        ? { type: 'local' as const, branch: input.baseBranch }
-        : await defaultBaseBranch(repoPath, 'origin');
-      if (!fromBranch) throw new Error('Could not determine a base branch; pass baseBranch.');
-      const hasRemote = await hasGitRemote(repoPath);
+      // In place, the workspace runs in the project folder itself: no branch is made, so none of
+      // the branch inputs (base branch, remote) are needed, and the folder needn't have commits.
+      const inPlace = input.inPlace === true;
+      const fromBranch = inPlace
+        ? undefined
+        : input.baseBranch
+          ? { type: 'local' as const, branch: input.baseBranch }
+          : await defaultBaseBranch(repoPath, 'origin');
+      if (!inPlace && !fromBranch) {
+        throw new Error('Could not determine a base branch; pass baseBranch.');
+      }
+      const hasRemote = inPlace ? false : await hasGitRemote(repoPath);
+      const folderWorkspaceId = inPlace
+        ? (
+            await db
+              .select({ id: projects.repositoryWorkspaceId })
+              .from(projects)
+              .where(eq(projects.id, input.projectId))
+              .limit(1)
+          )[0]?.id
+        : undefined;
+      if (inPlace && !folderWorkspaceId) {
+        throw new Error('This project has no folder workspace to run in.');
+      }
 
       // The workspace shows the name as given; its branch needs the branch-safe form.
       const name = formatTaskDisplayName(humanizeSlug(input.name ?? '')) || generateRandom();
@@ -721,12 +740,17 @@ export async function startWorkspaceControl(
               }
             : {}),
         },
-        workspaceConfig: buildWorkspaceConfigFromPreset(
-          'new-worktree',
-          { defaultBranch: fromBranch },
-          // A repository without a remote has nowhere to push; asking to would fail provisioning.
-          { branchName, fromBranch, pushBranch: hasRemote && (input.pushBranch ?? true) }
-        ),
+        // `fromBranch` is only absent in place (checked above).
+        workspaceConfig: fromBranch
+          ? buildWorkspaceConfigFromPreset(
+              'new-worktree',
+              { defaultBranch: fromBranch },
+              // A repository without a remote has nowhere to push; asking to would fail provisioning.
+              { branchName, fromBranch, pushBranch: hasRemote && (input.pushBranch ?? true) }
+            )
+          : buildWorkspaceConfigFromPreset('repo-root', {
+              repositoryWorkspaceId: folderWorkspaceId ?? undefined,
+            }),
       });
       if (!created.success) {
         const detail = 'message' in created.error ? `: ${String(created.error.message)}` : '';
@@ -749,7 +773,7 @@ export async function startWorkspaceControl(
         log.warn('Workspace control: setup failed', { taskId, error })
       );
 
-      return { id: taskId, name, branch: branchName };
+      return { id: taskId, name, branch: inPlace ? null : branchName };
     },
   };
 

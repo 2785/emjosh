@@ -265,6 +265,14 @@ export function buildControlMcpServer(
               'offered. Pass the permission mode too if it matters; values that agent does not ' +
               'offer are ignored.'
           ),
+        inPlace: z
+          .boolean()
+          .optional()
+          .describe(
+            'Run in the project folder itself instead of a new git worktree and branch: for ' +
+              "workspaces that don't change the repository (an assistant, coordination). No branch " +
+              "is created, and the folder needn't be a repository with commits."
+          ),
         account: z
           .string()
           .optional()

@@ -410,6 +410,14 @@ describe('WorkspaceControlService', () => {
     });
   });
 
+  it('passes an in-place request through, so no worktree is made', async () => {
+    const { service, deps } = setup([workspace({ id: 'self' })]);
+    await service.createWorkspace({ conversationId: null }, { projectId: 'p2', inPlace: true });
+    expect(deps.createWorkspace).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: 'p2', inPlace: true })
+    );
+  });
+
   it('digests the open workspaces with facts from the app, most pressing first', async () => {
     const { service, deps } = setup([
       workspace({ id: 'quiet', name: 'Quiet' }),
