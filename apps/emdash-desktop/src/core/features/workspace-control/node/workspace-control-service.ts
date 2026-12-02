@@ -100,6 +100,11 @@ export type CreateWorkspaceInput = {
   options?: Record<string, string | boolean>;
   /** Agent account (id or name) the first conversation runs under; see agent_accounts. */
   account?: string;
+  /**
+   * Run in the project folder itself, with no new git worktree or branch: for workspaces that
+   * don't change the repository (an assistant, coordination).
+   */
+  inPlace?: boolean;
   /** Initiative to put the new workspace in. */
   initiativeId?: string;
   /** Its label in the initiative; the next free letter when omitted, none with null. */
