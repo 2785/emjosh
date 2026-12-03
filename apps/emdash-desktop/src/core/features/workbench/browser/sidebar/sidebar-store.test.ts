@@ -360,6 +360,45 @@ describe('SidebarStore initiative grouping', () => {
     ]);
   });
 
+  it('orders initiatives by latest activity, swapping only past a one-hour difference', () => {
+    initiativesState.initiatives = [
+      { id: 'i-old', name: 'Old' },
+      { id: 'i-new', name: 'New' },
+    ];
+    const manager = projectManagerWithTasks([
+      { id: 'api', createdAt: '2026-01-01T00:00:00.000Z', taskIds: ['old-1', 'new-1'] },
+    ]);
+    const tasks = (
+      manager.projects.get('api') as unknown as {
+        context: {
+          context: {
+            get: (token: unknown) => { tasks: Map<string, { data: Record<string, unknown> }> };
+          };
+        };
+      }
+    ).context.context.get(taskManagerStoreToken).tasks;
+    const setActivity = (taskId: string, initiativeId: string, at: string) => {
+      tasks.get(taskId)!.data.initiativeId = initiativeId;
+      tasks.get(taskId)!.data.lastInteractedAt = at;
+    };
+    const initiativeOrder = (store: SidebarStore) =>
+      store.sidebarRows.flatMap((row) => (row.kind === 'initiative' ? [row.initiativeId] : []));
+
+    setActivity('old-1', 'i-old', '2026-12-01T08:00:00.000Z');
+    setActivity('new-1', 'i-new', '2026-12-01T10:00:00.000Z');
+    const store = new SidebarStore(manager);
+    store.setGroupBy('initiative');
+    expect(initiativeOrder(store)).toEqual(['i-new', 'i-old']);
+
+    // The older one is touched, but only 10 minutes after the newer: no reshuffle.
+    setActivity('old-1', 'i-old', '2026-12-01T10:10:00.000Z');
+    expect(initiativeOrder(store)).toEqual(['i-new', 'i-old']);
+
+    // Two hours after: it moves up.
+    setActivity('old-1', 'i-old', '2026-12-01T12:30:00.000Z');
+    expect(initiativeOrder(store)).toEqual(['i-old', 'i-new']);
+  });
+
   it("puts the initiative's lead first", () => {
     initiativesState.initiatives = [{ id: 'i-accounts', name: 'Accounts v2', leadTaskId: 'web-1' }];
     const manager = projectManagerWithTasks([

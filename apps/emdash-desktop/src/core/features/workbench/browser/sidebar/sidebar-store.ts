@@ -15,6 +15,7 @@ import {
   registeredTaskData,
   unregisteredTaskData,
 } from '@core/primitives/task-state/browser/task-state';
+import { stableOrderByActivity } from './initiative-order';
 export type SidebarTaskSortBy = WorkbenchSidebarState['taskSortBy'];
 export type SidebarGroupBy = WorkbenchSidebarState['groupBy'];
 
@@ -72,6 +73,11 @@ export class SidebarStore {
   private readonly _revealedTaskIds = observable.set<string>();
   /** How many tasks each group shows, once "Show more" was used (this session only). */
   private readonly _groupLimits = observable.map<string, number>();
+  /**
+   * The initiatives' order as last shown, so the list only reorders on a real change in activity
+   * (see stableOrderByActivity). Not observable: it is a cache the row computation reads and writes.
+   */
+  private _initiativeOrder: string[] = [];
 
   /**
    * @param keepVisible tasks a group always lists, however old (e.g. an agent is working or
@@ -91,6 +97,7 @@ export class SidebarStore {
       | '_revealedProjectIds'
       | '_revealedTaskIds'
       | '_groupLimits'
+      | '_initiativeOrder'
       | 'projectManager'
       | 'keepVisible'
     >(this, {
@@ -99,6 +106,7 @@ export class SidebarStore {
       _revealedProjectIds: false,
       _revealedTaskIds: false,
       _groupLimits: false,
+      _initiativeOrder: false,
       projectManager: false,
       keepVisible: false,
       expandedProjectIds: computed.struct,
@@ -188,10 +196,25 @@ export class SidebarStore {
       if (group) group.push(entry);
       else grouped.set(key, [entry]);
     }
-    const rows: SidebarRow[] = [];
+    // Newest activity first, but a neighbour is only passed by one that is over an hour newer.
+    const activity = new Map<string, number>();
     for (const initiative of initiatives) {
-      const unordered = grouped.get(initiative.id);
-      if (!unordered?.length) continue;
+      const members = grouped.get(initiative.id);
+      if (!members?.length) continue;
+      activity.set(
+        initiative.id,
+        Math.max(
+          0,
+          ...members.map(({ task }) => Date.parse(getSortInstant(task, 'updated') ?? '') || 0)
+        )
+      );
+    }
+    this._initiativeOrder = stableOrderByActivity(this._initiativeOrder, activity);
+    const rows: SidebarRow[] = [];
+    for (const initiativeId of this._initiativeOrder) {
+      const initiative = byId.get(initiativeId);
+      const unordered = grouped.get(initiativeId);
+      if (!initiative || !unordered?.length) continue;
       // The lead heads its initiative's list, then members that are part of a dependency in
       // landing order (those on or behind a cycle after them), then the independent ones.
       const { ranks } = initiativeDependencyOrder(initiative);
