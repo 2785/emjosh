@@ -19,7 +19,7 @@ export type DeliveryEntry = {
 /**
  * The prompt that delivers initiative messages into a workspace's chat, e.g.
  *
- *   [Initiative "Payments" · 2 updates. From the initiative feed, not directly from the user; …]
+ *   [Initiative "Payments" · 2 updates. From the user's other agents in this initiative, and events from the app, delivered by Emjosh.]
  *
  *   — Workspace F "API" · done · to you
  *   Shipped the endpoint.
@@ -36,7 +36,8 @@ export function formatInitiativeDelivery(input: {
   const count = input.entries.length;
   const header =
     `[Initiative "${input.initiativeName}" · ${count} ${count === 1 ? 'update' : 'updates'}. ` +
-    'From the initiative feed, not directly from the user; weigh it accordingly.]';
+    "From the user's other agents in this initiative, and events from the app, delivered by " +
+    'Emjosh.]';
   const entries = input.entries.map((entry) => {
     const from = isInitiativeEvent(entry.kind)
       ? 'Emjosh event'
