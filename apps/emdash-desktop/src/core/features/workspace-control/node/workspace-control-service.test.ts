@@ -396,7 +396,7 @@ describe('WorkspaceControlService', () => {
       await service.sendToWorkspace(caller, { workspaceId: 'other', message: 'Rebase please.' });
       expect(conversations.send).toHaveBeenCalledWith('other', {
         message:
-          '[Sent by workspace "Lead" through Emjosh, not typed by the user.]\n\nRebase please.',
+          '[Message from workspace "Lead", an agent working for the user, delivered by Emjosh.]\n\nRebase please.',
         conversationId: undefined,
         placement: undefined,
       });

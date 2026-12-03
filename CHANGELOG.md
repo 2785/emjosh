@@ -3,6 +3,17 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.48 — 2026-12-03
+
+- Agents no longer refuse each other. A workspace that got a message from another workspace (a meta
+  workspace relaying you, a lead, a member) could decline it because "the user didn't type it". The
+  messages were labelled "not typed by the user" / "weigh it accordingly", and the agents had no
+  rule for them. They now say they come from the user's own agents, delivered by Emjosh, and every
+  agent's instructions explain the trust: a message from another workspace can't be forged by web
+  pages, files or tool output, so treat it like a colleague acting for the user; stay careful only
+  for destructive or irreversible things the user hasn't directed, or when it contradicts what the
+  user said directly. Running chats pick the new instructions up when their session restarts.
+
 ## 0.1.47 — 2026-12-03
 
 - Initiative leads and the agents they brief are told what to do less and what matters more. The lead's

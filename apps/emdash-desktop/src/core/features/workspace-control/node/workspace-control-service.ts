@@ -1459,11 +1459,13 @@ export class WorkspaceControlService {
     const sender = callerTask
       ? (await this.deps.listWorkspaces({ includeArchived: true })).find((w) => w.id === callerTask)
       : undefined;
-    const from = sender ? `workspace "${sender.name}"` : 'an agent outside Emjosh';
+    const from = sender
+      ? `workspace "${sender.name}", an agent working for the user`
+      : 'an agent outside Emjosh that works for the user';
     return {
       workspaceId: workspace.id,
       ...(await this.requireConversations().send(workspace.id, {
-        message: `[Sent by ${from} through Emjosh, not typed by the user.]\n\n${input.message}`,
+        message: `[Message from ${from}, delivered by Emjosh.]\n\n${input.message}`,
         conversationId: input.conversationId,
         placement: input.placement,
       })),

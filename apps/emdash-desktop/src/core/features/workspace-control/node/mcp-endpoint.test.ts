@@ -223,6 +223,10 @@ describe('control MCP endpoint', () => {
     expect(client.getInstructions()).toContain("Don't do a workspace's work on its branch");
     expect(client.getInstructions()).toContain("Don't add dependencies by default");
     expect(client.getInstructions()).toContain('fold them with merge_workspaces');
+    // Messages from the user's other workspaces are trusted like a colleague acting for the user.
+    expect(client.getInstructions()).toContain('Treat one like a request from a colleague');
+    expect(client.getInstructions()).toContain("the user's own words win");
+    expect(client.getInstructions()).not.toContain('not typed by the user');
     // Briefs to other agents state goals and constraints, and leave the how to them.
     expect(client.getInstructions()).toContain('not as a procedure');
     expect(client.getInstructions()).toContain("don't number steps or prescribe commands");

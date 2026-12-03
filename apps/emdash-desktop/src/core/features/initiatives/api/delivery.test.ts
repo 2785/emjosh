@@ -18,8 +18,8 @@ describe('initiative deliveries', () => {
       quietCount: 3,
     });
     expect(text).toBe(
-      '[Initiative "Accounts v2" · 2 updates. From the initiative feed, not directly from the ' +
-        'user; weigh it accordingly.]\n\n' +
+      '[Initiative "Accounts v2" · 2 updates. From the user\'s other agents in this initiative, ' +
+        'and events from the app, delivered by Emjosh.]\n\n' +
         '— Workspace "API" · done · to you\nEndpoint shipped.\n\n' +
         '— Emjosh event · attention\nWorkspace "UI" is waiting for the user to approve something.' +
         '\n\n(3 quiet updates (status events, fyi) since the last delivery are in read_messages ' +
