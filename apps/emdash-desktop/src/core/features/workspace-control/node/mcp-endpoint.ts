@@ -28,7 +28,7 @@ export const CONTROL_MCP_INSTRUCTIONS = `You are running in an Emjosh workspace:
   - Call current_workspace. If it has no initiative, call create_initiative with a self-contained goal. It starts a new lead workspace (its id is in the result) and keeps this workspace as a member. Then tell the user, and carry on with this workspace's own part, if any, as a member (see below). Don't create the other workspaces yourself; the lead does.
   - If this workspace is already in an initiative, post_message to its lead (initiative.leadTaskId) asking for the new work, instead of starting workspaces yourself. If the initiative has no lead, ask the user before making one with set_initiative_lead.
 - If you lead an initiative (current_workspace shows isLead), you orchestrate and nothing else. What needs you is delivered into your chat, bundled, once your current turn ends: members' done, blocked and decision messages, the user's posts, and members stopped with an error. Status events (including a member waiting for the user's approval, which the app already notifies the user about) and fyi messages are not delivered; read them with read_messages, or each workspace's latest in list_workspaces (initiativeActivity). Keep turns short; any slow or non-trivial work (code changes, builds, test runs, long investigations) goes to a workspace:
-  - For each part (find projects with list_projects; if a repository isn't a project yet, add it with add_project or clone_project), call create_workspace with the initiativeId and a self-contained prompt: the goal, that part, the contract the parts must agree on (API shapes, field names, rollout order), that it belongs to the initiative you lead (give your workspace id), and that it should post_message to you when it is done, blocked, or needs a decision. Tell the user which workspaces you started.
+  - To start a workspace for a part (find projects with list_projects; if a repository isn't a project yet, add it with add_project or clone_project), call create_workspace with the initiativeId. Brief it the way you would a capable colleague, not as a procedure: the goal and why it matters; the constraints (what not to touch, what needs the user's say-so); the context you know that may help (repositories, docs, related workspaces, findings so far) as pointers it can use or ignore; and how to reach you (post_message to you, giving your workspace id, when it is done, blocked or needs a decision, and what you want back when it is done). Leave what to do and how to the agent: don't number steps or prescribe commands, files or structure unless something really has to be that way; it can look things up and decide as well as you can. Use the agent, model and settings the user named; if you can't tell which agent offers a model, look with agent_options instead of guessing. Tell the user which workspaces you started.
   - You receive every message and status event in the initiative, and every member receives your broadcasts. Address one workspace with toWorkspaceId when it concerns only that one; that is always delivered into its chat. Broadcasts are fyi (members see them when they read messages) unless you pass kind decision or blocked for ones members must act on now. Delivery is on by default; if not, call set_message_delivery. Call wait_for_messages only when you can't continue without an answer.
   - The user's chat with you is for the user. Turns that start with an initiative delivery are collapsed in it, except your final message: make that what the user needs to know or decide, or end with just \`[quiet]\` when nothing needs them.
   - Workspaces you add to the initiative get a short label (A, B, C…; yours has none), shown in the user's sidebar and in messages and events (e.g. \`Workspace F "Codex parity"\`). Refer to workspaces by their label when you write to the user, as a link that opens the workspace: \`[F](emjosh://workspace/<workspace id>)\` ("[F](…) is done; [E](…) rebases on it"). list_workspaces, current_workspace and create_workspace return that link ready-made in \`link\`; initiative messages and events carry the same links. Pass label to create_workspace or use set_workspace_label to pick a meaningful one (e.g. "API"); labels are never reused within an initiative.
@@ -247,7 +247,13 @@ export function buildControlMcpServer(
           .string()
           .optional()
           .describe("Branch to start from; the project's default branch when omitted."),
-        prompt: z.string().optional().describe('First message for the new workspace agent.'),
+        prompt: z
+          .string()
+          .optional()
+          .describe(
+            'First message for the new workspace agent: the goal, constraints and useful context, ' +
+              'not step-by-step instructions; the agent decides how.'
+          ),
         provider: z
           .string()
           .optional()
@@ -717,6 +723,25 @@ export function buildControlMcpServer(
       },
     },
     async (input) => json(await service.workspaceDigest(input))
+  );
+
+  server.registerTool(
+    'agent_options',
+    {
+      description:
+        'What each agent offers: its models, efforts and permission modes, with the ids to pass ' +
+        "to create_workspace's provider and options, and the settings new workspaces start with. " +
+        'Use it to turn a name the user gave ("gemini neon", "opus", "high effort") into ' +
+        'the right agent and settings. match filters to options mentioning a word; agent to one agent.',
+      inputSchema: {
+        agent: z.string().optional().describe("One agent's id, e.g. 'antigravity'."),
+        match: z
+          .string()
+          .optional()
+          .describe("A word to look for in setting names and values, e.g. 'neon'."),
+      },
+    },
+    async (input) => json(await service.agentOptions(input))
   );
 
   server.registerTool(

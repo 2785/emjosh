@@ -442,6 +442,28 @@ describe('WorkspaceControlService', () => {
     expect(b!.reviews).toBeUndefined();
   });
 
+  describe('leadPrompt', () => {
+    const brief = leadPrompt({
+      initiative: { id: 'i1', name: 'Accounts v2' },
+      goal: 'Ship the accounts rework.',
+      requester: { id: 'r', name: 'Quickstart signup' },
+    });
+
+    it('states the goal, who asked, and how the initiative works, without prescribing steps', () => {
+      expect(brief).toContain('You lead the Emjosh initiative "Accounts v2" (id i1)');
+      expect(brief).toContain('Goal:\nShip the accounts rework.');
+      expect(brief).toContain('Workspace "Quickstart signup" (id r) asked for this');
+      expect(brief).toContain('Members post_message to you when they are done, blocked');
+      expect(brief).not.toMatch(/^\s*\d+[.)] /m);
+    });
+
+    it('asks for as few workspaces as the goal needs, with subagents for research', () => {
+      expect(brief).toContain('Use as few as the goal needs');
+      expect(brief).toContain('in-context subagents for research');
+      expect(brief).not.toContain('a workspace for each part');
+    });
+  });
+
   it('digests the open workspaces with facts from the app, most pressing first', async () => {
     const { service, deps } = setup([
       workspace({ id: 'quiet', name: 'Quiet' }),
