@@ -3,6 +3,12 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.46 — 2026-12-03
+
+- Initiatives in the sidebar now sort by their latest activity, newest first, without jumping around:
+  an initiative only passes its neighbour when its latest activity is more than an hour newer. The
+  order is kept while the app runs and starts newest-first after a restart.
+
 ## 0.1.45 — 2026-12-02
 
 - Related reviews on workspaces. `list_workspaces` and `workspace_digest` now carry `reviews`: every
