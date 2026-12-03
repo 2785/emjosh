@@ -3,6 +3,22 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.47 — 2026-12-03
+
+- Initiative leads and the agents they brief are told what to do less and what matters more. The lead's
+  first message now gives the goal, who asked, and how the initiative works (members report with
+  `post_message`; keep turns short; no code changes or merging from the lead) and asks for as few
+  workspaces as the goal needs, with in-context subagents for research. The instructions every agent
+  gets say to brief another agent like a capable colleague: the goal and why, the constraints,
+  context as pointers, and how to reach back, leaving what to do and how to the agent instead of
+  numbered steps.
+- `create_workspace` no longer swallows a bad request: an unknown agent is rejected with the list of
+  agents, an unknown setting or value with what the agent offers (checked against what it has
+  reported), and the result says what the agent was started with. Agents now start in bypass mode
+  (the agent's own equivalent) unless the caller names a mode. New `agent_options` lists each agent's
+  models, efforts and modes, with a `match` filter, so "gemini neon" can be turned into Antigravity
+  and `gemini-4-neon`.
+
 ## 0.1.46 — 2026-12-03
 
 - Initiatives in the sidebar now sort by their latest activity, newest first, without jumping around:

@@ -158,6 +158,7 @@ describe('control MCP endpoint', () => {
       'add_to_initiative',
       'add_workspace_agent',
       'agent_accounts',
+      'agent_options',
       'app_api_call',
       'app_api_describe',
       'app_api_list',
@@ -222,6 +223,10 @@ describe('control MCP endpoint', () => {
     expect(client.getInstructions()).toContain("Don't do a workspace's work on its branch");
     expect(client.getInstructions()).toContain("Don't add dependencies by default");
     expect(client.getInstructions()).toContain('fold them with merge_workspaces');
+    // Briefs to other agents state goals and constraints, and leave the how to them.
+    expect(client.getInstructions()).toContain('not as a procedure');
+    expect(client.getInstructions()).toContain("don't number steps or prescribe commands");
+    expect(client.getInstructions()).toContain('look with agent_options instead of guessing');
     const dependencies = await client.callTool({
       name: 'set_workspace_dependencies',
       arguments: { workspaceId: 't1', dependsOn: [] },

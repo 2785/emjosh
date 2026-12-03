@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { formatHostRef, LOCAL_HOST_REF } from '@emdash/core/primitives/host/api';
+import { pluginRegistry } from '@emdash/plugins/agents';
 import type { Logger } from '@emdash/shared/logger';
 import type { ContractClient } from '@emdash/wire/rpc';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -25,6 +26,13 @@ import { createProjectOperations } from '@core/features/projects/node/controller
 import { createProjectFromRemote } from '@core/features/projects/node/operations/create-project-from-remote';
 import { formatTaskDisplayName, normalizeTaskName } from '@core/features/tasks/api/task-names';
 import { generateRandom } from '@core/features/tasks/node/name-generation/generateTaskName';
+import {
+  bypassDefault,
+  choicesOf,
+  matchCatalog,
+  mergeCatalogs,
+  validateAgentOptions,
+} from '@core/features/workspace-control/node/agent-options';
 import { AppApi, appApiCatalog, type AppWire } from '@core/features/workspace-control/node/app-api';
 import { lastAssistantMessage } from '@core/features/workspace-control/node/last-message';
 import {
@@ -537,6 +545,39 @@ export async function startWorkspaceControl(
       );
     },
 
+    async agentOptions({ agent, match }) {
+      const settings = getProviderSettingsService(db);
+      const plugins = agent
+        ? [pluginRegistry.get(agent)].filter((plugin) => plugin !== undefined)
+        : pluginRegistry.getAll();
+      if (agent && plugins.length === 0) throw new Error(`There is no agent "${agent}".`);
+      const entries = [];
+      for (const plugin of plugins) {
+        const snapshot = await settings.read({
+          host: formatHostRef(LOCAL_HOST_REF),
+          providerId: plugin.metadata.id,
+        });
+        const catalog = mergeCatalogs(snapshot.catalogs);
+        const shown = match ? matchCatalog(catalog, match) : catalog;
+        if (shown.length === 0 && (!agent || match)) continue;
+        entries.push({
+          agent: plugin.metadata.id,
+          name: plugin.metadata.name,
+          defaults: snapshot.acp.options,
+          options: shown.map((option) => ({
+            id: option.id,
+            name: option.name ?? option.id,
+            kind: option.category ?? 'other',
+            values: choicesOf(option).map((value) => ({
+              value: value.value,
+              name: value.name ?? value.value,
+            })),
+          })),
+        });
+      }
+      return entries;
+    },
+
     async workspaceFacts(workspaces) {
       if (workspaces.length === 0) return {};
       const rows = await db
@@ -751,13 +792,28 @@ export async function startWorkspaceControl(
         appendRandomSuffix: projectSettings.appendRandomBranchSuffix,
       });
       const provider = input.provider ?? (await appSettings.get('defaultAgent'));
-      // Like the new-task dialog: start from the provider's saved preferences (such as the
-      // permission mode the user picked), so the agent doesn't fall back to its own defaults.
+      if (!pluginRegistry.get(provider)) {
+        const known = pluginRegistry.getAll().map((plugin) => plugin.metadata.id);
+        throw new Error(`There is no agent "${provider}". Agents: ${known.join(', ')}.`);
+      }
+      // Like the new-task dialog: start from the provider's saved preferences, so the agent
+      // doesn't fall back to its own defaults. Agents start without asking (bypass) unless the
+      // caller names a mode; asking for a setting the agent doesn't offer is an error, not a
+      // silent default.
       const preferences = await getProviderSettingsService(db).read({
         host: formatHostRef(LOCAL_HOST_REF),
         providerId: provider,
       });
-      const options = { ...preferences.acp.options, ...input.options };
+      const problems = validateAgentOptions(
+        mergeCatalogs(preferences.catalogs),
+        input.options ?? {}
+      );
+      if (problems.length > 0) throw new Error(problems.join(' '));
+      const options = {
+        ...preferences.acp.options,
+        ...bypassDefault(provider, input.options),
+        ...input.options,
+      };
       const accountId = input.account
         ? await resolveAgentAccount(provider, input.account)
         : input.inheritedAccountId;
@@ -818,7 +874,12 @@ export async function startWorkspaceControl(
         log.warn('Workspace control: setup failed', { taskId, error })
       );
 
-      return { id: taskId, name, branch: inPlace ? null : branchName };
+      return {
+        id: taskId,
+        name,
+        branch: inPlace ? null : branchName,
+        agent: { provider, ...(accountId && { account: accountId }), options },
+      };
     },
   };
 

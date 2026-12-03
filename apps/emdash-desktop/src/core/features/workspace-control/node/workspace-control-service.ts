@@ -54,6 +54,14 @@ export type ControlReview = {
 /** A workspace's reviews by provider; a workspace can have several of each, across repos. */
 export type ControlReviews = { github: ControlReview[]; gitlab: ControlReview[] };
 
+export type AgentOptionsEntry = {
+  agent: string;
+  name: string;
+  /** The settings new workspaces of this agent start with unless told otherwise. */
+  defaults: Record<string, string | boolean>;
+  options: { id: string; name: string; kind: string; values: { value: string; name: string }[] }[];
+};
+
 export type ControlWorkspace = {
   id: string;
   name: string;
@@ -275,7 +283,15 @@ export type WorkspaceControlDeps = {
       /** The caller's own account, used unless `account` names another (same agent only). */
       inheritedAccountId?: string;
     }
-  ): Promise<{ id: string; name: string; branch: string | null }>;
+  ): Promise<{
+    id: string;
+    name: string;
+    branch: string | null;
+    /** What the agent was actually started with. */
+    agent?: { provider: string; account?: string; options: Record<string, string | boolean> };
+  }>;
+  /** The agents' models, efforts and modes, optionally one agent or those matching a word. */
+  agentOptions?(filter: { agent?: string; match?: string }): Promise<AgentOptionsEntry[]>;
   /** An agent account's id from its id or name; throws, listing the options, when unknown. */
   resolveAgentAccount?(providerId: string, reference: string): Promise<string>;
   /** Accounts by agent, with the names (not values) of the variables each sets. */
@@ -1513,6 +1529,11 @@ export class WorkspaceControlService {
     };
   }
 
+  /** What each agent offers (models, efforts, modes), to pick settings by name. */
+  async agentOptions(filter: { agent?: string; match?: string }) {
+    return (await this.deps.agentOptions?.(filter)) ?? [];
+  }
+
   /** The agent accounts that exist, to pick from when creating a workspace or chat. */
   async agentAccounts() {
     return (await this.deps.listAgentAccounts?.()) ?? {};
@@ -1565,11 +1586,8 @@ export function leadPrompt(input: {
   requester: { id: string; name: string } | null;
 }): string {
   return [
-    `You lead the Emjosh initiative "${input.initiative.name}" (id ${input.initiative.id}). ` +
-      'You are its orchestrator, not a worker: plan the work, start a workspace for each part ' +
-      'with create_workspace (in whichever project the part belongs, this one included), ' +
-      'coordinate them through the initiative, and keep the user informed. You receive every ' +
-      'message and status event in the initiative, and every member receives your broadcasts.',
+    `You lead the Emjosh initiative "${input.initiative.name}" (id ${input.initiative.id}): the ` +
+      'place that coordinates its workspaces and keeps the user informed.',
     `Goal:\n${input.goal}`,
     ...(input.requester
       ? [
@@ -1578,11 +1596,19 @@ export function leadPrompt(input: {
             'it before assigning that part elsewhere.',
         ]
       : []),
-    'Stay responsive. What needs you (members done, blocked or needing a decision, the ' +
-      "user's posts) is delivered into this chat in batches once your current turn ends, so " +
-      'keep turns short; status events and fyi messages wait in read_messages. Do not do slow or non-trivial work yourself ' +
-      '(code changes, builds, test runs, long investigations); send it to a workspace. Do not ' +
-      'change code in this workspace.',
+    [
+      'How it works:',
+      '- The work happens in workspaces (create_workspace, send_to_workspace, post_message); ' +
+        'you coordinate. Use as few as the goal needs: one workspace can use in-context ' +
+        'subagents for research, and several are for work that lands independently, such as ' +
+        'different repositories or separate reviews.',
+      '- Members post_message to you when they are done, blocked or need a decision. Those and ' +
+        "the user's posts arrive here in batches once your turn ends; status events and fyi " +
+        'messages wait in read_messages.',
+      '- Keep turns short so you stay responsive. Looking around read-only to understand the ' +
+        'problem is fine; heavy work belongs in a workspace. Do not change code, merge, or ' +
+        'comment on reviews from this workspace.',
+    ].join('\n'),
   ].join('\n\n');
 }
 
