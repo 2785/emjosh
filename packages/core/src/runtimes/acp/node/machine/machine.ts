@@ -301,6 +301,12 @@ export function evolve(
       const { queuedPrompts, effects: queueEffects } = continues
         ? { queuedPrompts: s.queuedPrompts, effects: [] as Effect[] }
         : dequeuePromptEffects(s.queuedPrompts);
+      // A request still unanswered when the turn ends can never be answered: clear it, as Stop does.
+      const drainEffects: Effect[] = s.pendingPermissions.map((p) => ({
+        type: 'permissionResolved' as const,
+        requestId: p.requestId,
+        cancelled: true,
+      }));
       return {
         state: {
           ...s,
@@ -309,8 +315,10 @@ export function evolve(
           lastTurnErrored: ev.outcome.kind === 'errored',
           queuedPrompts,
           agentTurnActive: continues,
+          pendingPermissions: [],
         },
         effects: [
+          ...drainEffects,
           { type: 'state' },
           ...(continues
             ? []
