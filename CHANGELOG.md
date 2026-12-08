@@ -5,6 +5,13 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.51 — unreleased
 
+- Other computers show up in the sidebar, in this window. Each paired computer gets a coloured
+  section listing its own Emjosh workspaces (the real ones, as the web app shows them); clicking
+  one opens that computer's app on the workspace in this window's main area, under a bar with the
+  computer's name and colour, without its own sidebar. It needs the other computer to be on this
+  version too (it serves the embedded mode). Replaces the earlier idea of adding the machine as a
+  remote host; hosting for remote machines stays available under Settings → Machines.
+
 - Queued messages are no longer lost when the agent exits. Messages the agent never received come
   back into the message box, after anything already typed there, with a notice.
 - On Windows, the first prompt now reaches agents started through `cmd.exe` exactly as written

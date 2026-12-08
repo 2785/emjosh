@@ -42,6 +42,15 @@ export type PeerOverview = {
   workspaces: PeerWorkspaceSummary[];
 };
 
+/** What a webview needs to show another computer's app. */
+export type PeerEmbed = {
+  partition: string;
+  url: string;
+  computer: PeerComputer;
+  /** The workspace's name when one was asked for. */
+  workspaceName?: string;
+};
+
 export const peersDomain = 'peers' as const;
 
 /** The user's other computers running this app, reached over Tailscale through remote control. */
@@ -61,6 +70,14 @@ export const peersContract = defineContract({
     output: z.custom<PeerComputer>(),
   }),
   remove: procedure({ input: z.object({ id: z.string() }), output: z.void() }),
+  /**
+   * Readies a webview onto that computer's app (signed in, in its own partition) and returns what
+   * to load: its workspace when one is given, its app's home otherwise.
+   */
+  embed: procedure({
+    input: z.object({ id: z.string(), workspaceId: z.string().optional() }),
+    output: z.custom<PeerEmbed>(),
+  }),
   rename: procedure({
     input: z.object({ id: z.string(), name: z.string().min(1) }),
     output: z.void(),

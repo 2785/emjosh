@@ -20,6 +20,7 @@ import {
 import { registerExternalLinkHandlers } from '@main/host/externalLinks';
 import { log } from '@main/lib/logger';
 import { telemetryService } from '@main/lib/telemetry';
+import { isPeerPartition, isPeerWebContents, validatePeerWebview } from './peer-embed';
 import { APP_ORIGIN } from './protocol';
 import { loadWindowState, trackWindowState } from './window-state';
 
@@ -185,6 +186,17 @@ export function focusAppFromNotification(): BrowserWindow | null {
 
 function registerBrowserWebviewHandlers(win: BrowserWindow): void {
   win.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    if (isPeerPartition(params.partition)) {
+      // Another computer's app, signed in with its device token: loads only that origin.
+      if (!validatePeerWebview(params)) {
+        event.preventDefault();
+        log.warn('Denied peer webview attachment');
+        return;
+      }
+      hardenBrowserWebviewPreferences(webPreferences);
+      stripBrowserWebviewParams(params);
+      return;
+    }
     const validation = validateBrowserWebviewAttach(
       params,
       browserWebContentsRegistry.registeredPartitions
@@ -200,6 +212,7 @@ function registerBrowserWebviewHandlers(win: BrowserWindow): void {
   });
 
   win.webContents.on('did-attach-webview', (_event, webContents) => {
+    if (isPeerWebContents(webContents)) return;
     if (!browserWebContentsRegistry.handleWebviewAttached(webContents)) {
       log.warn('Closed webview without a registered browser session');
     }
