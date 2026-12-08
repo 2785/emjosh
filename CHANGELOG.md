@@ -3,6 +3,15 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.52 — unreleased
+
+- A paired computer's projects and workspaces now have their own section in the sidebar, under a
+  header in that computer's colour with its name, in every grouping (by project, by initiative, or
+  one flat list). Its pinned workspaces stay in its section instead of this computer's Pinned list,
+  and the project list is labelled as this computer's.
+- Attachments and other file uploads work on a paired computer's workspaces, and file downloads
+  (images, previews) stream back, instead of failing with "not supported".
+
 ## 0.1.51 — unreleased
 
 - Other computers' workspaces show up natively in this window. Pair a computer (Settings → General →

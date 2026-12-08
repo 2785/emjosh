@@ -1,5 +1,12 @@
 import { stableStringify } from '@emdash/shared/util';
-import type { LiveSnapshot, LiveSource, LiveUpdate } from '@emdash/wire/rpc';
+import {
+  isDownloadFileOpenResult,
+  markDownloadFileOpen,
+  type LiveSnapshot,
+  type LiveSource,
+  type LiveUpdate,
+  type WireFileMeta,
+} from '@emdash/wire/rpc';
 import type { CallMeta, Controller } from '@emdash/wire/rpc';
 import { fromPeer, idsIn, toPeer, uuidsInText } from './rewrite';
 
@@ -92,6 +99,16 @@ export function federate(
       const source = peerFor(`${path}\n${searchable(input)}`);
       if (!source) return local.call(path, input, meta);
       const output = await source.controller.call(path, toPeer(input, source.host), meta);
+      if (isDownloadFileOpenResult(output)) {
+        // A download's bytes stream on; only its description is translated.
+        return {
+          success: true,
+          data: markDownloadFileOpen(
+            fromPeer(output.data.meta, source.host) as WireFileMeta,
+            output.data.source
+          ),
+        };
+      }
       learn(source.host, output);
       return fromPeer(output, source.host);
     },

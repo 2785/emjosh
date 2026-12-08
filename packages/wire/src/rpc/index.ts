@@ -4,6 +4,7 @@
 export {
   blobSourceFromBytes,
   isDownloadFileOpenResult,
+  markDownloadFileOpen,
   type BlobDownloadHandle,
   type BlobSource,
   type DownloadFileOpen,

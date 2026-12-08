@@ -25,6 +25,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { observer } from 'mobx-react-lite';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { PeerSidebarHeader } from '@core/features/peers/contributions/browser/peer-sidebar-header';
 import { projectViewDef } from '@core/features/projects/contributions/views';
 import { getTaskStore } from '@core/features/tasks/api/browser/task-state/task-selectors';
 import { taskViewDef } from '@core/features/tasks/contributions/views';
@@ -238,6 +239,13 @@ export const SidebarVirtualList = observer(function SidebarVirtualList() {
                   </SortableRow>
                 );
               }
+              if (row.kind === 'computer') {
+                return (
+                  <SortableRow key={dndId} dndId={dndId} style={vStyle} disabled>
+                    <PeerSidebarHeader host={row.host} />
+                  </SortableRow>
+                );
+              }
               if (row.kind === 'more') {
                 return (
                   <SortableRow key={dndId} dndId={dndId} style={vStyle} disabled>
@@ -322,6 +330,7 @@ type SidebarDndId =
 function rowToDndId(row: SidebarRow): string {
   if (row.kind === 'initiative') return `initiative::${row.initiativeId ?? 'other'}`;
   if (row.kind === 'more') return `more::${row.groupKey}`;
+  if (row.kind === 'computer') return `computer::${row.host}`;
   if (row.kind === 'project') return toProjectDndId(row.projectId);
   return toTaskDndId(row.projectId, row.taskId);
 }
