@@ -3,6 +3,18 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.51 — unreleased
+
+- Queued messages are no longer lost when the agent exits. Messages the agent never received come
+  back into the message box, after anything already typed there, with a notice.
+- On Windows, the first prompt now reaches agents started through `cmd.exe` exactly as written
+  (including `%`, quotes, `^`, `!`, line breaks and non-English text); long or unsafe prompts are
+  passed as a file the agent is told to read.
+- Fixes ported from upstream: deleting a worktree whose earlier removal failed now finishes the
+  job, and refuses a leftover folder that holds other Git data; branch names and paths reach Git
+  unchanged; telemetry shuts down before the database closes; pull request search treats `_` and
+  `%` literally; Qwen's HTTP MCP settings are kept when saving.
+
 ## 0.1.50 — 2026-12-08
 
 - Remote machines work in Emjosh. Settings → Machines (add a machine by SSH, e.g. over Tailscale)
@@ -17,6 +29,12 @@ Upstream Emdash changes are not listed.
   permission requests are cleared when a turn ends; Stop on an agent's own turn keeps the queue
   going; and a new chat can no longer take over a chat that is still loading. A chat load that a
   provider replays under a different session id now fails with Retry instead of rebinding.
+
+- Stability and speed fixes ported from upstream. File watching starts faster on large folders (on
+  Linux) and one slow or hung watch no longer fails the others; terminal and agent sessions no
+  longer act on a stale process after a restart or exit; arguments and scripts reach each shell
+  unchanged; and log redaction is linear-time and covers structured fields, so secrets in logs
+  stay hidden and a huge log line can no longer stall the app.
 
 ## 0.1.49 — 2026-12-08
 
