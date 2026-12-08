@@ -482,6 +482,13 @@ export class SessionCell {
   }
 
   async cancel(): Promise<Result<void, AcpCancelTurnError>> {
+    if (this.machine.agentTurnActive && this.machine.phase.kind === 'ready') {
+      // The agent's own turn has no prompt result to close it, and the quiesce timer no longer
+      // will once Stop clears the activity: close it here, before the queue continues.
+      this.clearQuiesce();
+      this.transcript.settleTurn({ kind: 'cancelled', reason: 'cancelled' });
+      this.emitTranscriptChanged();
+    }
     const dispatchResult = this.dispatchFor<AcpCancelTurnError>({ type: 'Cancel' }, [
       'invalid_state',
     ]);

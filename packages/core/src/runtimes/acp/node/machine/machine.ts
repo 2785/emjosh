@@ -371,12 +371,19 @@ export function evolve(
         cancelled: true,
       }));
       if (s.phase.kind !== 'working') {
+        // Stop ends the agent's own turn the way a cancelled prompt result ends a prompted one:
+        // the queue continues.
+        const { queuedPrompts, effects: queueEffects } =
+          s.phase.kind === 'ready'
+            ? dequeuePromptEffects(s.queuedPrompts)
+            : { queuedPrompts: s.queuedPrompts, effects: [] as Effect[] };
         return {
-          state: { ...s, agentTurnActive: false, pendingPermissions: [] },
+          state: { ...s, agentTurnActive: false, pendingPermissions: [], queuedPrompts },
           effects: [
             ...drainEffects,
             { type: 'settleAgents', scope: 'all', status: 'failed' },
             { type: 'state' },
+            ...queueEffects,
           ],
         };
       }

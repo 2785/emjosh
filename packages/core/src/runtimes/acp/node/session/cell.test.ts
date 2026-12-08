@@ -241,6 +241,23 @@ describe('SessionCell prompts', () => {
     expect(agent.prompt).toHaveBeenCalledTimes(2);
     expect(cell.sessionState.queuedPrompts).toHaveLength(0);
   });
+  it('continues the queue when Stop ends the agent’s own turn', async () => {
+    const { cell, agent } = makeCell();
+    agent.prompt = vi.fn().mockResolvedValue({ stopReason: 'end_turn' });
+    try {
+      cell.push({ kind: 'message', role: 'assistant', messageId: null, text: 'Working on it.' });
+      expect(cell.sessionState.agentTurnActive).toBe(true);
+      await cell.prompt({ text: 'queued' });
+      expect(cell.sessionState.queuedPrompts).toHaveLength(1);
+
+      await cell.cancel();
+
+      await vi.waitFor(() => expect(agent.prompt).toHaveBeenCalledOnce());
+      expect(cell.sessionState.queuedPrompts).toHaveLength(0);
+    } finally {
+      cell.dispose();
+    }
+  });
   it('sends a follow-up while background agents run without stopping them', async () => {
     const { cell, agent } = makeCell();
     agent.prompt = vi
