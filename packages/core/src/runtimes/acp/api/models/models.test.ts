@@ -5,6 +5,7 @@ import { AcpTranscriptParser } from '../reducer/parser';
 import { agentStateSchema } from './agents';
 import { sessionConfigStateSchema, sessionUsageSchema } from './config';
 import { planStateSchema } from './plan';
+import { appendReturnedPrompts } from './prompt';
 
 function buildParserOutput(): AcpTranscriptParser {
   const parser = new AcpTranscriptParser({ conversationId: 'models-test' });
@@ -111,5 +112,27 @@ describe('ACP zod models', () => {
     ).not.toThrow();
     expect(() => agentStateSchema.array().parse(parser.agents)).not.toThrow();
     expect(() => (parser.plan === null ? null : planStateSchema.parse(parser.plan))).not.toThrow();
+  });
+});
+
+describe('appendReturnedPrompts', () => {
+  const prompt = (id: string, text: string) => ({ id, text, createdAt: 1, updatedAt: 1 });
+
+  it('appends returned prompts after the draft, blank-line separated', () => {
+    const result = appendReturnedPrompts({ text: 'draft', attachmentIds: [] }, [
+      prompt('a', 'one'),
+      prompt('b', 'two'),
+    ]);
+    expect(result.text).toBe('draft\n\none\n\ntwo');
+    expect(result.added.map((p) => p.id)).toEqual(['a', 'b']);
+  });
+
+  it('skips a prompt whose paragraphs the draft already holds, once per prompt', () => {
+    const result = appendReturnedPrompts({ text: 'one\n\ntwo', attachmentIds: [] }, [
+      prompt('a', 'one'),
+      prompt('b', 'one'),
+    ]);
+    expect(result.text).toBe('one\n\ntwo\n\none');
+    expect(result.added.map((p) => p.id)).toEqual(['b']);
   });
 });

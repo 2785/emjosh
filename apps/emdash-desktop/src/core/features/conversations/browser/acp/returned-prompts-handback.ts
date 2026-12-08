@@ -1,0 +1,98 @@
+import {
+  appendReturnedPrompts,
+  type PromptAttachment,
+  type QueuedPrompt,
+} from '@emdash/core/runtimes/acp/api/client';
+import { reaction, runInAction, type IReactionDisposer } from 'mobx';
+
+/** The parts of the chat store the hand-back uses. */
+export type ReturnedPromptsStore<TDraft> = {
+  conversationId: string;
+  composer: { getText(): string; setText(text: string): void };
+  /** The draft text the draft memento saves. */
+  draftText: { set(text: string): void };
+  clearPendingIfReturned?(prompts: readonly QueuedPrompt[]): void;
+  attachmentIds(): string[];
+  addAttachments(attachments: PromptAttachment[]): void;
+  /** The draft memento, and the value it saves for the draft as it is now. */
+  draft: { update(value: TDraft): void; flush(): Promise<void> };
+  draftValue(): TDraft;
+  session(): {
+    deleteQueuedPrompt(id: string): Promise<{ success: boolean; error?: unknown }>;
+  } | null;
+  toast: {
+    info(title: string, options: { id: string; description: string; duration: number }): unknown;
+    error(title: string, error: unknown): void;
+  };
+};
+
+/**
+ * Queued prompts the agent exited without getting come back into the composer, after what is
+ * there. Once the draft is saved they are removed from the runtime, which holds them only in
+ * memory. One hand-back at a time: removing one republishes the list, and a list published
+ * meanwhile is handled once, after it. All of a conversation's notices share one toast.
+ */
+export function watchReturnedPrompts<TDraft>(
+  read: () => readonly QueuedPrompt[] | undefined,
+  store: ReturnedPromptsStore<TDraft>
+): IReactionDisposer {
+  let next: readonly QueuedPrompt[] | null = null;
+  let running = false;
+  const drain = async () => {
+    running = true;
+    while (next) {
+      const returned = next;
+      next = null;
+      await handBack(returned, store);
+    }
+    running = false;
+  };
+  return reaction(
+    read,
+    (returned) => {
+      next = returned ?? [];
+      if (!running) void drain();
+    },
+    { fireImmediately: true }
+  );
+}
+
+async function handBack<TDraft>(
+  returned: readonly QueuedPrompt[],
+  store: ReturnedPromptsStore<TDraft>
+) {
+  if (returned.length === 0) return;
+  const draft = { text: store.composer.getText(), attachmentIds: store.attachmentIds() };
+  const { text, attachments, added } = appendReturnedPrompts(draft, returned);
+  runInAction(() => {
+    store.clearPendingIfReturned?.(returned);
+    if (added.length > 0) {
+      if (text !== draft.text) store.composer.setText(text);
+      store.draftText.set(text);
+      store.addAttachments(attachments);
+    }
+  });
+  if (added.length > 0) {
+    const single = added.length === 1;
+    store.toast.info(`The agent stopped before answering your ${single ? 'message' : 'messages'}`, {
+      id: `returned-${store.conversationId}`,
+      description: single ? 'It is back in the message box.' : 'They are back in the message box.',
+      duration: 8_000,
+    });
+  }
+  try {
+    // A message leaves the runtime only once the draft holding all it carried has been written:
+    // write it here and wait, rather than rely on the draft's delayed autosave (a clean draft's
+    // flush writes nothing). If the write fails, the runtime keeps them.
+    store.draft.update(store.draftValue());
+    await store.draft.flush();
+    const session = store.session();
+    for (const prompt of session ? returned : []) {
+      const result = await session!.deleteQueuedPrompt(prompt.id);
+      if (!result.success)
+        return store.toast.error('Failed to update queued messages', result.error);
+    }
+  } catch (error) {
+    store.toast.error('Failed to update queued messages', error);
+  }
+}
