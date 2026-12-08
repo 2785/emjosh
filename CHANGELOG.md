@@ -3,6 +3,21 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.49 — 2026-12-08
+
+- Other computers. Pair this Emjosh with another one over Tailscale (Settings → General → Other
+  computers: its address and the code from its Remote control settings). The other computer's
+  workspaces show in the sidebar in a box of their own colour and name, with "this computer (name)"
+  labelling your own; "Open" gives a window onto its whole app, framed in that colour with its name
+  on top. Agents get `list_computers`, `list_remote_workspaces`, `send_to_remote_workspace` (the
+  message arrives marked as coming from a named workspace on a named computer) and
+  `send_file_to_computer` / `fetch_file_from_computer`, which copy files like scp (default
+  `~/Emjosh Transfers`; home and temp folders only, never credential folders, and symlinks are
+  resolved first). Pair both ways for both directions. The remote-control server gained
+  bearer-token `/api/peer/*` routes for this; the device cookie doesn't work on them.
+- Chat shows images and PDFs. A markdown image alone on a line (`![chart](/path/chart.png)`, a URL,
+  or a data URL) renders as a preview and opens in the viewer; PDFs open in the editor.
+
 ## 0.1.48 — 2026-12-03
 
 - Agents no longer refuse each other. A workspace that got a message from another workspace (a meta

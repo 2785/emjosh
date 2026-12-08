@@ -226,6 +226,30 @@ const MAX_WAIT_SECONDS = 300;
 /** Who is calling: the conversation an Emjosh agent runs in, or an external client. */
 export type ControlCaller = { conversationId: string | null };
 
+/** What an agent can do with the user's other computers (the peer service, as the tools use it). */
+export type PeerTools = {
+  list(): Promise<{ id: string; name: string; url: string }[]>;
+  workspaces(computer: string): Promise<unknown[]>;
+  send(
+    computer: string,
+    input: {
+      workspaceId: string;
+      message: string;
+      conversationId?: string;
+      placement?: string;
+      fromWorkspace?: string;
+    }
+  ): Promise<unknown>;
+  upload(
+    computer: string,
+    input: { localPath: string; remotePath?: string; overwrite?: boolean }
+  ): Promise<unknown>;
+  download(
+    computer: string,
+    input: { remotePath: string; localPath?: string; overwrite?: boolean }
+  ): Promise<unknown>;
+};
+
 export type WorkspaceControlDeps = {
   listProjects(): Promise<ControlProject[]>;
   /** Registers an existing local directory as a project. */
@@ -304,6 +328,8 @@ export type WorkspaceControlDeps = {
   appApi?: AppApi;
   /** Browser pages agents can drive. */
   browser?: AgentBrowserPort;
+  /** The user's other computers: their workspaces, messages to them, files to and from them. */
+  peers?: PeerTools;
   /** Operations on workspaces' agent chats: settings, messages, stopping, new agents. */
   conversations?: WorkspaceConversations;
   /** What the app knows about each workspace's agent chats, for the digest. */
@@ -1466,6 +1492,80 @@ export class WorkspaceControlService {
       workspaceId: workspace.id,
       ...(await this.requireConversations().send(workspace.id, {
         message: `[Message from ${from}, delivered by Emjosh.]\n\n${input.message}`,
+        conversationId: input.conversationId,
+        placement: input.placement,
+      })),
+    };
+  }
+
+  private requirePeers(): PeerTools {
+    if (!this.deps.peers) throw new Error('Other computers are not available.');
+    return this.deps.peers;
+  }
+
+  async listComputers() {
+    return this.requirePeers().list();
+  }
+
+  async remoteWorkspaces(computer: string) {
+    return this.requirePeers().workspaces(computer);
+  }
+
+  /** Types a message into a workspace on another computer, marked as coming from the caller's. */
+  async sendToRemoteWorkspace(
+    caller: ControlCaller,
+    input: {
+      computer: string;
+      workspaceId: string;
+      message: string;
+      conversationId?: string;
+      placement?: string;
+    }
+  ) {
+    const callerTask = await this.callerTaskId(caller);
+    const sender = callerTask
+      ? (await this.deps.listWorkspaces({ includeArchived: true })).find((w) => w.id === callerTask)
+      : undefined;
+    const { computer, ...rest } = input;
+    return this.requirePeers().send(computer, { ...rest, fromWorkspace: sender?.name });
+  }
+
+  async sendFileToComputer(input: {
+    computer: string;
+    localPath: string;
+    remotePath?: string;
+    overwrite?: boolean;
+  }) {
+    const { computer, ...rest } = input;
+    return this.requirePeers().upload(computer, rest);
+  }
+
+  async fetchFileFromComputer(input: {
+    computer: string;
+    remotePath: string;
+    localPath?: string;
+    overwrite?: boolean;
+  }) {
+    const { computer, ...rest } = input;
+    return this.requirePeers().download(computer, rest);
+  }
+
+  /** Types a message from a workspace on one of the user's other computers into a chat. */
+  async sendFromPeer(input: {
+    workspaceId: string;
+    message: string;
+    conversationId?: string;
+    placement?: PromptPlacement;
+    from: { computer: string; workspace?: string };
+  }) {
+    const workspace = await this.requireWorkspace(input.workspaceId);
+    const who = input.from.workspace
+      ? `workspace "${input.from.workspace}" on the user's computer "${input.from.computer}"`
+      : `an agent on the user's computer "${input.from.computer}"`;
+    return {
+      workspaceId: workspace.id,
+      ...(await this.requireConversations().send(workspace.id, {
+        message: `[Message from ${who}, an agent working for the user, delivered by Emjosh.]\n\n${input.message}`,
         conversationId: input.conversationId,
         placement: input.placement,
       })),

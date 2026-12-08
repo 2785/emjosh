@@ -16,7 +16,7 @@ import { observer } from 'mobx-react-lite';
 import { useEffect, useState, type ComponentType } from 'react';
 import type { FileTabResource } from '@core/features/editor/api/browser/task-editor/stores/file-tab-resource';
 import { HtmlRenderer } from '@core/features/editor/contributions/browser/renderers/html-renderer';
-import { readImageFile } from '@core/features/files/api/browser/file-content';
+import { readFileBlob, readImageFile } from '@core/features/files/api/browser/file-content';
 import { BinaryRenderer } from '../renderers/binary-renderer';
 import { CsvRenderer } from '../renderers/csv-renderer';
 import { ImageRenderer } from '../renderers/image-renderer';
@@ -100,6 +100,57 @@ const ImagePreview = observer(function ImagePreview({ tab }: { tab: FileTabResou
   return <ImageRenderer file={{ path: tab.path, content: state.dataUrl }} />;
 });
 
+/** PDFs: the bytes become an object URL shown in the browser's own PDF viewer. */
+const PdfPreview = observer(function PdfPreview({ tab }: { tab: FileTabResource }) {
+  const [state, setState] = useState<
+    { kind: 'loading' } | { kind: 'ready'; url: string } | { kind: 'error' }
+  >({ kind: 'loading' });
+  const ref = tab.ref;
+
+  useEffect(() => {
+    if (!ref) {
+      setState({ kind: 'error' });
+      return;
+    }
+    let cancelled = false;
+    let url: string | null = null;
+    setState({ kind: 'loading' });
+    void readFileBlob(ref, 'application/pdf')
+      .then((result) => {
+        if (cancelled) return;
+        if (result.success && !result.data.truncated) {
+          url = URL.createObjectURL(result.data.blob);
+          setState({ kind: 'ready', url });
+        } else {
+          setState({ kind: 'error' });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setState({ kind: 'error' });
+      });
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [ref]);
+
+  if (state.kind === 'loading') {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <Spinner size="sm" />
+      </div>
+    );
+  }
+  if (state.kind === 'error') {
+    return (
+      <div className="flex h-full items-center justify-center text-xs text-foreground-passive">
+        Could not load PDF
+      </div>
+    );
+  }
+  return <iframe src={state.url} title={tab.path} className="h-full w-full border-0" />;
+});
+
 function BinaryPreview({ tab }: { tab: FileTabResource }) {
   return <BinaryRenderer file={tab} />;
 }
@@ -114,5 +165,6 @@ export const FILE_CONTENT_TYPES: Record<
   html: { editable: true, Preview: HtmlPreview },
   svg: { editable: true, Preview: SvgPreview },
   image: { editable: false, Preview: ImagePreview },
+  pdf: { editable: false, Preview: PdfPreview },
   binary: { editable: false, Preview: BinaryPreview },
 };

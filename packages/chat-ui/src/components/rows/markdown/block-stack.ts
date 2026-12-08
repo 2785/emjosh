@@ -1,10 +1,16 @@
 import { stack } from '@core/compose';
 import type { StackLayout } from '@core/compose';
 import type { Measured, MeasureCtx } from '@core/define';
-import type { BlockLeafLayout, MermaidLeafLayout, RuleLeafLayout } from '@core/layout/layout-types';
+import type {
+  BlockLeafLayout,
+  ImageLeafLayout,
+  MermaidLeafLayout,
+  RuleLeafLayout,
+} from '@core/layout/layout-types';
 import type {
   Block,
   CodeBlock,
+  ImageBlock,
   MermaidBlock,
   ProseBlock,
   RuleBlock,
@@ -91,6 +97,16 @@ export function layoutBlockStack(
               height: 0,
               raw: block as RuleBlock,
             } satisfies RuleLeafLayout;
+          }
+          if (block.kind === 'image') {
+            return {
+              kind: 'image' as const,
+              id: block.id,
+              top: 0,
+              height: 0,
+              contentWidth: 0,
+              raw: block as ImageBlock,
+            } satisfies ImageLeafLayout;
           }
           if (block.kind === 'mermaid') {
             return {

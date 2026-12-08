@@ -49,6 +49,10 @@ import type { PromptLibraryService } from '@core/features/library/node/prompt-li
 import { createPromptLibraryWireController } from '@core/features/library/node/wire-controller';
 import { createMachinesWireController } from '@core/features/machines/node/wire-controller';
 import { createMcpWireController } from '@core/features/mcp/node/wire-controller';
+import {
+  createPeersWireController,
+  type PeersOperations,
+} from '@core/features/peers/node/wire-controller';
 import type { PreviewServerAccessOperations } from '@core/features/preview-servers/node/preview-server-access-service';
 import { createPreviewServersWireController } from '@core/features/preview-servers/node/wire-controller';
 import type { ProjectAttachmentManager } from '@core/features/projects/api/node/project-attachment-manager';
@@ -145,6 +149,7 @@ export type DesktopControllerContext = {
   readonly db: AppDb;
   readonly devPerfOperations: DevPerfOperations;
   readonly remoteControl: RemoteControlOperations;
+  readonly peers: PeersOperations;
   readonly editorBuffer: EditorBufferService;
   readonly github: Omit<Parameters<typeof createGithubWireController>[0], 'logger'>;
   readonly gitlabRepositories: GitLabRepositoryService;
@@ -235,6 +240,9 @@ export const desktopNodeControllers = {
   },
   remoteControl: {
     create: ({ remoteControl }) => createRemoteControlWireController(remoteControl),
+  },
+  peers: {
+    create: ({ peers }) => createPeersWireController(peers),
   },
   editor: {
     create: ({ editorBuffer, runtimes, hosts }) =>

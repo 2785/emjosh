@@ -104,6 +104,7 @@ export type BlockLaidOut = ProseLaidOut | CodeLaidOut | TableLaidOut;
 import type {
   Block,
   CodeBlock,
+  ImageBlock,
   MermaidBlock,
   ProseBlock,
   RuleBlock,
@@ -134,9 +135,21 @@ export type MermaidLaidOut = {
 
 export type MermaidLeafLayout = MermaidLaidOut & { raw: MermaidBlock };
 
+/** Layout for an image block: a fixed-height preview, the image fitted inside. */
+export type ImageLaidOut = {
+  kind: 'image';
+  id: string;
+  top: number;
+  height: number;
+  contentWidth: number;
+};
+
+export type ImageLeafLayout = ImageLaidOut & { raw: ImageBlock };
+
 export type BlockLeafLayout =
   | ProseLeafLayout
   | CodeLeafLayout
   | TableLeafLayout
   | RuleLeafLayout
-  | MermaidLeafLayout;
+  | MermaidLeafLayout
+  | ImageLeafLayout;

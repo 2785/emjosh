@@ -34,6 +34,8 @@ import {
   providerComposerOptions,
   selectCachedProviderOptions,
 } from '@core/features/conversations/contributions/browser/provider-composer-options';
+import { taskFileRef } from '@core/features/editor/api/browser/open-file-in-file-editor';
+import { readImageFile } from '@core/features/files/api/browser/file-content';
 import { useConnectedIssueProviders } from '@core/features/integrations/api/browser/use-connected-issue-providers';
 import { IntegrationIcon } from '@core/features/integrations/contributions/browser/integration-icon';
 import { getIssuesClient } from '@core/features/issues/api/browser/client';
@@ -180,6 +182,22 @@ function toComposerAttachment(attachment: AcpPromptAttachment): ComposerAttachme
     previewUrl: attachment.previewUrl,
     mimeType: attachment.ref.mimeType,
   };
+}
+
+/** A markdown image's source as something to show: URLs as is, workspace files read as data URLs. */
+async function resolveMarkdownImage(
+  projectId: string,
+  taskId: string,
+  src: string
+): Promise<string | null> {
+  if (/^(https?:|data:image\/|blob:)/i.test(src)) return src;
+  const path = src.toLowerCase().startsWith('file://')
+    ? decodeURIComponent(new URL(src).pathname)
+    : src;
+  const ref = taskFileRef(projectId, taskId, path);
+  if (!ref) return null;
+  const result = await readImageFile(ref);
+  return result.success && !result.data.truncated ? result.data.dataUrl : null;
 }
 
 async function resolveAttachmentDataUrl(store: AcpChatStore, id: string): Promise<string | null> {
@@ -856,6 +874,9 @@ export const AcpChatView = observer(function AcpChatView({
       },
       resolveAttachment: (attachment) =>
         store ? resolveAttachmentDataUrl(store, attachment.id) : Promise.resolve(null),
+      resolveImage: (src) =>
+        store ? resolveMarkdownImage(store.projectId, store.taskId, src) : Promise.resolve(null),
+      onOpenImage: ({ src, alt }) => handleViewerOpen(src, alt),
       onViewMermaid: (arg) => {
         setMermaidViewer({
           svg: store?.chatContext.sharedCaches.renderMermaid(arg.chart) ?? null,

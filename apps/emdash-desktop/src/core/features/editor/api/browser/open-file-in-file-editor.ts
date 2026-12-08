@@ -37,6 +37,19 @@ function resolveTaskFileRef(
   }
 }
 
+/** A task's file (path as an agent spells it) as a ref on the task's host; null when unresolvable. */
+export function taskFileRef(
+  projectId: string,
+  taskId: string,
+  filePath: string
+): HostFileRef | null {
+  const provisioned = asProvisioned(getTaskStore(projectId, taskId));
+  if (!provisioned) return null;
+  const workspace = workspaceRegistry.get(provisioned.workspaceId);
+  if (!workspace) return null;
+  return resolveTaskFileRef(workspace.path, workspace.sshConnectionId, filePath);
+}
+
 /**
  * Thin adapter over the {@link openFile} seam for callers that carry task ids
  * and possibly-relative paths (chat links, command palette). Pure resolution +

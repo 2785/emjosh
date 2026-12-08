@@ -5,6 +5,7 @@ import { AccountTab } from '../components/AccountTab';
 import { AgentConnectionRow } from '../components/AgentConnectionRow';
 import { FollowUpModeRow } from '../components/FollowUpModeRow';
 import NotificationSettingsCard from '../components/NotificationSettingsCard';
+import { PeerComputersCard } from '../components/PeerComputersCard';
 import { ResumeInterruptedTurnsRow } from '../components/ResumeInterruptedTurnsRow';
 import {
   AutoGenerateTaskNamesRow,
@@ -50,6 +51,11 @@ export function GeneralSettingsPage() {
       {IS_PERSONAL && (
         <SettingsSection title="Remote control" bare>
           <RemoteControlCard />
+        </SettingsSection>
+      )}
+      {IS_PERSONAL && (
+        <SettingsSection title="Other computers" bare>
+          <PeerComputersCard />
         </SettingsSection>
       )}
       <SettingsSection title="Preferences">

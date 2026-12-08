@@ -140,4 +140,15 @@ export type MermaidBlock = {
   source: string;
 };
 
-export type Block = ProseBlock | CodeBlock | TableBlock | RuleBlock | MermaidBlock;
+/**
+ * A paragraph that is only an image (`![alt](src)`). Rendered as a clickable preview;
+ * `src` is a URL, a data URL or a workspace path the host resolves.
+ */
+export type ImageBlock = {
+  kind: 'image';
+  id: BlockId;
+  src: string;
+  alt: string;
+};
+
+export type Block = ProseBlock | CodeBlock | TableBlock | RuleBlock | MermaidBlock | ImageBlock;

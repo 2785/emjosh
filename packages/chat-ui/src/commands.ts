@@ -73,9 +73,7 @@ export type ChatCommands = {
    * Returns a workspace path and optional editor line for workspace files,
    * or `{ kind: 'external' }` to keep the default external-link behavior.
    */
-  classifyLink?: (
-    href: string
-  ) =>
+  classifyLink?: (href: string) =>
     | { kind: 'workspace-file'; path: string; line?: number }
     | { kind: 'workspace'; workspaceId: string; tooltip?: string }
     /** Not navigable (e.g. a link to a workspace that no longer exists): render as plain text. */
@@ -92,6 +90,16 @@ export type ChatCommands = {
    * Called when the user clicks a Mermaid diagram block preview.
    */
   onViewMermaid?: (arg: { chart: string; blockId: string; source: 'mermaid-block' }) => void;
+
+  /**
+   * Resolve an image's `src` from a markdown image (`![alt](src)`) to something an `<img>` can
+   * show: a workspace path becomes a data URL. Return null when it can't be shown. When absent,
+   * `src` is used as is.
+   */
+  resolveImage?: (src: string) => Promise<string | null>;
+
+  /** Called when the user clicks an image block; `src` is the resolved, displayable source. */
+  onOpenImage?: (arg: { src: string; alt: string; blockId: string }) => void;
 
   /**
    * Called when the user clicks a resolved @-mention chip in the transcript.
