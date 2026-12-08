@@ -27,12 +27,15 @@ not mix cross-session routing with per-session state projection.
   session, creates the record's machine-state binding, applies retained configuration and mode, and
   returns a `SessionRecord` for the handle to adopt. Provisional loading registration and replay
   setup share one cleanup path so failures cannot leave routing residue.
-- `SessionRouter` owns ACP `sessionId` routing and one scoped provisional load route per process
-  generation. The materializer serializes `loadSession` handshakes for each generation, so a
-  provider that reports a rebound session ID still resolves unambiguously. Unknown or stale updates
-  outside that scope are dropped rather than retained across activations; generation invalidation
-  drops provisional and registered routes. Its maps stay private; identifier-only queries support
-  lifecycle leak assertions.
+- `SessionRouter` owns ACP `sessionId` routing, one scoped load route per process generation, and
+  the updates held while a `session/new` is unanswered. The materializer serializes `loadSession`
+  and `session/new` handshakes for each generation, and a handshake is released when the agent
+  settles the request (or after a bounded grace period if the caller gave up), never earlier. An
+  update on an id no conversation owns is never adopted by a loading chat: it is dropped, or held
+  for the pending new session and delivered to it once its id is known. A load that saw only such
+  strays and replayed nothing fails with Retry instead of showing an empty chat. Generation
+  invalidation drops routes, held updates and load state. Its maps stay private; identifier-only
+  queries support lifecycle leak assertions.
   `SessionsListProjector` composes live handle summaries with lightweight suspended-intent rows.
 - `SessionCell` owns one live activation: the state machine, transcript reducer, permission broker,
   prompt queue effects, turn quiescence, and whether the provider's config catalog is pending or

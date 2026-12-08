@@ -159,6 +159,18 @@ describe('decide InterruptWithPrompt', () => {
     });
   });
 
+  it('does not hold a permission request that arrives while the turn is cancelling', () => {
+    const cancelling = evolve(makeWorking(), { type: 'CancellationRequested' }).state;
+    expect(cancelling.phase.kind).toBe('cancelling');
+
+    const { state, effects } = evolve(cancelling, {
+      type: 'PermissionRequested',
+      request: permRequest,
+    });
+    expect(state.pendingPermissions).toEqual([]);
+    expect(effects).toEqual([]);
+  });
+
   it('runs the merged prompt as soon as the cancelled turn ends', () => {
     let s = withQueue(makeWorking(), { ...prompt, id: 'queued-1', text: 'earlier' });
     const result = decide(s, { type: 'InterruptWithPrompt', prompt: interrupting });
@@ -264,6 +276,21 @@ describe('lifecycle control', () => {
     }).state;
 
     expect(completed.lastTurnErrored).toBe(false);
+  });
+
+  it('clears pending permission requests when a turn ends', () => {
+    const pending = evolve(makeWorking(), { type: 'PermissionRequested', request: permRequest });
+    const { state, effects } = evolve(pending.state, {
+      type: 'TurnEnded',
+      outcome: { kind: 'stopped', stopReason: 'end_turn' },
+    });
+
+    expect(state.pendingPermissions).toEqual([]);
+    expect(effects).toContainEqual({
+      type: 'permissionResolved',
+      requestId: 'req-1',
+      cancelled: true,
+    });
   });
 
   it('drains one queued prompt when a turn ends', () => {

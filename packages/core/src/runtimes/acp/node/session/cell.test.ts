@@ -241,6 +241,23 @@ describe('SessionCell prompts', () => {
     expect(agent.prompt).toHaveBeenCalledTimes(2);
     expect(cell.sessionState.queuedPrompts).toHaveLength(0);
   });
+  it('continues the queue when Stop ends the agent’s own turn', async () => {
+    const { cell, agent } = makeCell();
+    agent.prompt = vi.fn().mockResolvedValue({ stopReason: 'end_turn' });
+    try {
+      cell.push({ kind: 'message', role: 'assistant', messageId: null, text: 'Working on it.' });
+      expect(cell.sessionState.agentTurnActive).toBe(true);
+      await cell.prompt({ text: 'queued' });
+      expect(cell.sessionState.queuedPrompts).toHaveLength(1);
+
+      await cell.cancel();
+
+      await vi.waitFor(() => expect(agent.prompt).toHaveBeenCalledOnce());
+      expect(cell.sessionState.queuedPrompts).toHaveLength(0);
+    } finally {
+      cell.dispose();
+    }
+  });
   it('sends a follow-up while background agents run without stopping them', async () => {
     const { cell, agent } = makeCell();
     agent.prompt = vi
@@ -686,6 +703,29 @@ describe('SessionCell permissions', () => {
       outcome: { outcome: 'selected', optionId: 'allow' },
     });
     expect(cell.sessionState.pendingPermissions).toHaveLength(0);
+  });
+  it('answers a permission request that arrives after Stop as cancelled', async () => {
+    const { cell, agent } = makeCell();
+    let finish!: (value: { stopReason: 'cancelled' }) => void;
+    agent.prompt = vi.fn().mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    const turn = cell.prompt({ text: 'work' });
+    await vi.waitFor(() => expect(agent.prompt).toHaveBeenCalled());
+    await cell.cancel();
+
+    const permission = cell.requestPermission({
+      sessionId: 'session-1',
+      toolCall: { toolCallId: 'tool-3', title: 'Run a command', kind: 'execute' },
+      options: [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' as PermissionOptionKind }],
+    });
+    await expect(permission).resolves.toEqual({ outcome: { outcome: 'cancelled' } });
+    expect(cell.sessionState.pendingPermissions).toHaveLength(0);
+
+    finish({ stopReason: 'cancelled' });
+    await turn;
   });
   it('drains pending permissions on dispose', async () => {
     const { cell } = makeCell();

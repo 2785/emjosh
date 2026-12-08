@@ -18,7 +18,7 @@ import type { SessionCellCallbacks } from '#runtimes/acp/node/session/cell-deps'
 import type { ConversationHandle } from './conversation-handle';
 import type { ConnectionLeaseState, SessionRecord } from './conversation-types';
 import { registrationsToAcpMcpServers, summarizeAcpMcpServers } from './mcp-servers';
-import { routeOwnerId } from './session-router';
+import { routeOwnerId, type PendingNewSession } from './session-router';
 import type { AcpRuntimeDeps, AcpStartInput } from './types';
 
 export type MaterializationStartError = AcpStartError | ConversationNotFoundError;
@@ -36,7 +36,14 @@ export interface SessionMaterializerCallbacks {
   discardRecord(record: SessionRecord): Promise<void>;
   registerRoute(processOwner: string, acpSessionId: string, conversationId: string): void;
   beginLoad(processOwner: string, acpSessionId: string, conversationId: string): () => void;
+  beginNew(processOwner: string): PendingNewSession;
+  strayLoadSessionIds(processOwner: string): string[];
 }
+
+/** An agent request that takes longer than this fails; the caller can retry. */
+const HANDSHAKE_REQUEST_TIMEOUT_MS = 60_000;
+/** How long a request its caller gave up on may keep the process handshake. */
+const ABANDONED_REQUEST_GRACE_MS = 10_000;
 
 export class SessionMaterializer {
   private readonly handshakeTails = new Map<string, Promise<void>>();
@@ -122,6 +129,8 @@ export class SessionMaterializer {
         let loaded = false;
         let replaceUntouched = false;
         let endLoad = () => {};
+        let strayIds: string[] = [];
+        let requestStarted = false;
         try {
           if (wasUntouched) {
             const preserved = await entry.preserveSession(record);
@@ -129,11 +138,17 @@ export class SessionMaterializer {
           }
           endLoad = this.callbacks.beginLoad(processOwner, input.sessionId, input.conversationId);
           record.cell.beginReplay();
-          const response = await abortable(
+          requestStarted = true;
+          const response = await guardedRequest(
             connection.agent.loadSession(
               this.buildLoadSessionRequest(input.cwd, input.sessionId, mcpServers)
             ),
-            signal
+            signal,
+            () => {
+              strayIds = this.callbacks.strayLoadSessionIds(processOwner);
+              endLoad();
+              releaseHandshake();
+            }
           );
           if (!this.callbacks.isCurrent(entry, epoch) || record.disposed) {
             return acpErr.conversationNotFound(entry.conversationId);
@@ -143,6 +158,18 @@ export class SessionMaterializer {
           });
           await this.applyDesiredConfiguration(record, entry);
           const history = record.cell.history();
+          if (strayIds.length > 0 && history.committed.length === 0 && !history.active) {
+            // The agent replayed under another id: restoring would show a silently empty chat.
+            this.deps.logger.warn('SessionMaterializer: load replayed on a different session id', {
+              conversationId: input.conversationId,
+              providerId: input.providerId,
+              sessionId: input.sessionId,
+              strayIds,
+            });
+            return acpErr.invalidState(
+              'Could not restore this conversation. Its saved session has been preserved. Retry loading it.'
+            );
+          }
           unstarted = wasUntouched && history.committed.length === 0 && !history.active;
           loaded = true;
           resumeOutcome = 'loaded';
@@ -170,8 +197,10 @@ export class SessionMaterializer {
             );
           }
         } finally {
-          endLoad();
-          releaseHandshake();
+          if (!requestStarted) {
+            endLoad();
+            releaseHandshake();
+          }
           if (!loaded) await this.callbacks.discardRecord(record);
         }
         if (replaceUntouched) {
@@ -181,13 +210,23 @@ export class SessionMaterializer {
       }
 
       if (!record) {
+        let releaseHandshake: () => void;
+        try {
+          releaseHandshake = await this.acquireHandshake(processOwner, signal);
+        } catch {
+          return acpErr.conversationNotFound(entry.conversationId);
+        }
+        const pendingNew = this.callbacks.beginNew(processOwner);
         let response;
         try {
-          response = await abortable(
+          response = await guardedRequest(
             connection.agent.newSession(this.buildNewSessionRequest(input.cwd, mcpServers)),
-            signal
+            signal,
+            releaseHandshake
           );
         } catch (error) {
+          // The caller stopped waiting: nothing will claim the updates held for this request.
+          pendingNew.end();
           if (!this.callbacks.isCurrent(entry, epoch)) {
             return acpErr.conversationNotFound(entry.conversationId);
           }
@@ -195,6 +234,7 @@ export class SessionMaterializer {
           return acpErr.newSessionFailed(toSerializedError(error));
         }
         if (!this.callbacks.isCurrent(entry, epoch)) {
+          pendingNew.end();
           return acpErr.conversationNotFound(entry.conversationId);
         }
         record = this.createRecord(
@@ -206,6 +246,8 @@ export class SessionMaterializer {
           epoch,
           scope
         );
+        // Routes the id and delivers updates the agent sent before this answer.
+        pendingNew.claim(response.sessionId, input.conversationId);
         record.cell.applySessionMeta({
           configOptions: response.configOptions,
         });
@@ -406,6 +448,48 @@ function isAuthRequiredError(error: unknown): boolean {
   const value = error as { code?: unknown; cause?: unknown };
   if (value.code === -32000) return true;
   return isAuthRequiredError(value.cause);
+}
+
+/**
+ * Awaits an agent request that holds the process handshake. `onSettled` runs when the agent
+ * actually answers, fails or loses its process, never merely because the caller stopped
+ * waiting: an abandoned request must not overlap the next one. A request gives up after
+ * HANDSHAKE_REQUEST_TIMEOUT_MS, and one its caller abandoned frees the handshake after at most
+ * ABANDONED_REQUEST_GRACE_MS more.
+ */
+function guardedRequest<T>(
+  request: Promise<T>,
+  signal: AbortSignal,
+  onSettled: () => void
+): Promise<T> {
+  let finished = false;
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    for (const timer of timers) clearTimeout(timer);
+    onSettled();
+  };
+  request.then(finish, finish);
+  if (signal.aborted) {
+    timers.push(setTimeout(finish, ABANDONED_REQUEST_GRACE_MS));
+    return Promise.reject(signal.reason);
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      timers.push(setTimeout(finish, ABANDONED_REQUEST_GRACE_MS));
+      reject(signal.reason);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    timers.push(
+      setTimeout(() => {
+        signal.removeEventListener('abort', onAbort);
+        reject(new Error('The agent did not answer in time'));
+        finish();
+      }, HANDSHAKE_REQUEST_TIMEOUT_MS)
+    );
+    request.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
 }
 
 function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {

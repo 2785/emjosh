@@ -1710,16 +1710,16 @@ describe('AcpRuntime conversation lifecycle reports', () => {
       await rt.dispose();
     }
   });
-  it('reports the rebound provider session id when updates arrive under a new id', async () => {
+  it('fails a restore whose replay arrives under a different session id', async () => {
     const reports = createRecordingConversationLifecycleReporter();
     const h = makeAcpHarness({ conversationReports: reports });
     const rt = new AcpRuntime(h.deps);
     h.agent.loadSession = vi.fn(async () => {
       await h.client().sessionUpdate({
-        sessionId: 'session-rebound',
+        sessionId: 'session-other',
         update: {
           sessionUpdate: 'agent_message_chunk',
-          sessionId: 'session-rebound',
+          sessionId: 'session-other',
           messageId: 'msg-1',
           content: { type: 'text', text: 'hello' },
         } as SessionUpdate,
@@ -1727,7 +1727,7 @@ describe('AcpRuntime conversation lifecycle reports', () => {
       return {};
     });
 
-    await rt.startSession(
+    const result = await rt.startSession(
       {
         ...makeStartInput({ conversationId: 'conv-rebind' }),
         sessionId: 'session-old',
@@ -1735,14 +1735,58 @@ describe('AcpRuntime conversation lifecycle reports', () => {
       'resume'
     );
 
-    expect(reports.providerIds).toEqual([]);
-    expect(reports.started).toEqual([
-      {
-        conversationId: 'conv-rebind',
-        providerSessionId: 'session-rebound',
-        resumeOutcome: 'loaded',
-      },
-    ]);
+    expect(result).toMatchObject({ success: false });
+    expect(reports.started).toEqual([]);
+  });
+  it('keeps a new chat’s early updates out of another chat that is still loading', async () => {
+    const reports = createRecordingConversationLifecycleReporter();
+    const h = makeAcpHarness({ conversationReports: reports });
+    const rt = new AcpRuntime(h.deps);
+    const loading = deferred<Record<string, never>>();
+    h.agent.loadSession = vi.fn(async () => loading.promise);
+    h.agent.newSession = vi.fn(async () => {
+      await h.client().sessionUpdate({
+        sessionId: 'session-new',
+        update: {
+          sessionUpdate: 'agent_message_chunk',
+          sessionId: 'session-new',
+          messageId: 'msg-1',
+          content: { type: 'text', text: 'for the new chat' },
+        } as SessionUpdate,
+      });
+      return { sessionId: 'session-new' };
+    });
+
+    const restoring = rt.startSession(
+      { ...makeStartInput({ conversationId: 'conv-loading' }), sessionId: 'session-old' },
+      'resume'
+    );
+    await vi.waitFor(() => expect(h.agent.loadSession).toHaveBeenCalledTimes(1));
+    const fresh = rt.startSession(
+      { ...makeStartInput({ conversationId: 'conv-fresh' }), sessionId: null },
+      'resume'
+    );
+    // The new chat waits for the load: its early updates could not be told apart from the load's.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(h.agent.newSession).not.toHaveBeenCalled();
+    loading.resolve({});
+    await restoring;
+    await fresh;
+
+    expect(reports.started).toEqual(
+      expect.arrayContaining([
+        {
+          conversationId: 'conv-loading',
+          providerSessionId: 'session-old',
+          resumeOutcome: 'loaded',
+        },
+        {
+          conversationId: 'conv-fresh',
+          providerSessionId: 'session-new',
+          resumeOutcome: null,
+        },
+      ])
+    );
   });
   it('reports session end exactly once on user stop', async () => {
     const reports = createRecordingConversationLifecycleReporter();

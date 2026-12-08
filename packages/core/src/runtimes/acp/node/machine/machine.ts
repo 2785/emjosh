@@ -301,6 +301,12 @@ export function evolve(
       const { queuedPrompts, effects: queueEffects } = continues
         ? { queuedPrompts: s.queuedPrompts, effects: [] as Effect[] }
         : dequeuePromptEffects(s.queuedPrompts);
+      // A request still unanswered when the turn ends can never be answered: clear it, as Stop does.
+      const drainEffects: Effect[] = s.pendingPermissions.map((p) => ({
+        type: 'permissionResolved' as const,
+        requestId: p.requestId,
+        cancelled: true,
+      }));
       return {
         state: {
           ...s,
@@ -309,8 +315,10 @@ export function evolve(
           lastTurnErrored: ev.outcome.kind === 'errored',
           queuedPrompts,
           agentTurnActive: continues,
+          pendingPermissions: [],
         },
         effects: [
+          ...drainEffects,
           { type: 'state' },
           ...(continues
             ? []
@@ -363,12 +371,19 @@ export function evolve(
         cancelled: true,
       }));
       if (s.phase.kind !== 'working') {
+        // Stop ends the agent's own turn the way a cancelled prompt result ends a prompted one:
+        // the queue continues.
+        const { queuedPrompts, effects: queueEffects } =
+          s.phase.kind === 'ready'
+            ? dequeuePromptEffects(s.queuedPrompts)
+            : { queuedPrompts: s.queuedPrompts, effects: [] as Effect[] };
         return {
-          state: { ...s, agentTurnActive: false, pendingPermissions: [] },
+          state: { ...s, agentTurnActive: false, pendingPermissions: [], queuedPrompts },
           effects: [
             ...drainEffects,
             { type: 'settleAgents', scope: 'all', status: 'failed' },
             { type: 'state' },
+            ...queueEffects,
           ],
         };
       }
@@ -379,6 +394,9 @@ export function evolve(
     }
 
     case 'PermissionRequested':
+      // The turn is being cancelled: the request can never be answered, and the agent would wait
+      // on it forever. The caller answers it as cancelled.
+      if (s.phase.kind === 'cancelling') return { state: s, effects: [] };
       return {
         state: { ...s, pendingPermissions: [...s.pendingPermissions, ev.request] },
         effects: [{ type: 'permissionRequest', request: ev.request }],
