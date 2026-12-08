@@ -12,6 +12,12 @@ Upstream Emdash changes are not listed.
   publishes them; currently macOS Apple silicon). The nested window onto another computer's app and
   its sidebar box are gone; pairing under Other computers stays for agent messages and file copies.
 
+- Agent chat fixes ported from upstream. A permission request that arrives while a turn is being
+  stopped is answered as cancelled, so Stop no longer leaves the agent waiting forever; pending
+  permission requests are cleared when a turn ends; Stop on an agent's own turn keeps the queue
+  going; and a new chat can no longer take over a chat that is still loading. A chat load that a
+  provider replays under a different session id now fails with Retry instead of rebinding.
+
 ## 0.1.49 — 2026-12-08
 
 - Other computers. Pair this Emjosh with another one over Tailscale (Settings → General → Other
