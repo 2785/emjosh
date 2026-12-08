@@ -625,8 +625,9 @@ describe('SidebarStore with a paired computer', () => {
       'm2',
       'computer:peer-abc',
       'project:theirs',
-      'p2',
+      // Pinned there, so first.
       'p1',
+      'p2',
     ]);
   });
 
@@ -647,6 +648,31 @@ describe('SidebarStore with a paired computer', () => {
     initiativesState.initiatives = [];
     const store = new SidebarStore(managerWithPeer());
     store.setGroupBy('none');
-    expect(kinds(store)).toEqual(['m2', 'computer:peer-abc', 'p2', 'p1']);
+    expect(kinds(store)).toEqual(['m2', 'computer:peer-abc', 'p1', 'p2']);
+  });
+
+  it('lists a paired computer’s pinned tasks first, even when they are the oldest', () => {
+    initiativesState.initiatives = [];
+    const ids = Array.from({ length: 30 }, (_, i) => `p${String(i).padStart(2, '0')}`);
+    const manager = projectManagerWithTasks([
+      { id: 'theirs', createdAt: '2026-01-02T00:00:00.000Z', taskIds: ids },
+    ]);
+    const theirs = manager.projects.get('theirs') as unknown as {
+      data: unknown;
+      context: {
+        context: { get(token: unknown): { tasks: Map<string, { data: { isPinned: boolean } }> } };
+      };
+    };
+    theirs.data = { type: 'ssh', connectionId: 'peer-abc' };
+    // The first task created is the oldest, so the sort puts it last.
+    theirs.context.context.get(taskManagerStoreToken).tasks.get('p00')!.data.isPinned = true;
+    for (const groupBy of ['none', 'project'] as const) {
+      const store = new SidebarStore(manager);
+      store.setGroupBy(groupBy);
+      store.expandAllProjects();
+      const listed = store.sidebarRows.flatMap((row) => (row.kind === 'task' ? [row.taskId] : []));
+      expect(listed[0]).toBe('p00');
+      expect(listed.filter((id) => id === 'p00')).toHaveLength(1);
+    }
   });
 });

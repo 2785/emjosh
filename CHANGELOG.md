@@ -3,6 +3,14 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.55 — unreleased
+
+- A paired computer's pinned workspaces are listed first in its sidebar section and are never
+  hidden behind "Show more". On this computer a pinned workspace lives in the Pinned section, out
+  of the paginated list; on a paired computer it sat in that list, sorted by its (often old)
+  creation or activity time, so a long-lived pinned workspace could end up past the cut-off and
+  look missing.
+
 ## 0.1.54 — unreleased
 
 - A paired computer's workspace that is open there no longer goes missing here or holds up the
