@@ -82,6 +82,19 @@ type Scope = {
   withPinned: boolean;
 };
 
+/**
+ * In a list that carries pinned tasks (a paired computer's), they come first. They never get
+ * a Pinned section of their own there, and an older pinned task would otherwise sit behind
+ * "Show more".
+ */
+function pinnedFirst<T extends { task: TaskStore }>(entries: T[], scope: Scope): T[] {
+  if (!scope.withPinned) return entries;
+  return [
+    ...entries.filter(({ task }) => task.data.isPinned),
+    ...entries.filter(({ task }) => !task.data.isPinned),
+  ];
+}
+
 const LOCAL_SCOPE: Scope = {
   includes: (project) => peerHostOf(project) === null,
   key: '',
@@ -237,9 +250,12 @@ export class SidebarStore {
         rows.push(
           ...this.paginate(
             `${scope.key}project:${projectId}`,
-            ordered
-              .filter((task) => scope.withPinned || !task.data.isPinned)
-              .map((task) => ({ projectId, task })),
+            pinnedFirst(
+              ordered
+                .filter((task) => scope.withPinned || !task.data.isPinned)
+                .map((task) => ({ projectId, task })),
+              scope
+            ),
             'project'
           )
         );
@@ -332,7 +348,12 @@ export class SidebarStore {
     const rows: SidebarRow[] = [];
     let remaining = 0;
     entries.forEach(({ projectId, task }, index) => {
-      if (index < limit || this._revealedTaskIds.has(task.data.id) || this.keepVisible(task)) {
+      if (
+        index < limit ||
+        task.data.isPinned ||
+        this._revealedTaskIds.has(task.data.id) ||
+        this.keepVisible(task)
+      ) {
         rows.push({ kind: 'task', projectId, taskId: task.data.id });
       } else {
         remaining++;
@@ -367,7 +388,8 @@ export class SidebarStore {
         }
       }
     }
-    return pairs.sort((a, b) => this.compareSidebarTasks(a.task, b.task));
+    pairs.sort((a, b) => this.compareSidebarTasks(a.task, b.task));
+    return pinnedFirst(pairs, scope);
   }
 
   /** Visible unpinned tasks in the same order they are rendered in the project tree. */
