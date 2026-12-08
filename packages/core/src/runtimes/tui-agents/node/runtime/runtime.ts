@@ -488,16 +488,10 @@ export class TuiAgentsRuntime {
   }
 
   async dispose(): Promise<void> {
-    const conversationIds = new Set([
-      ...this.sessions.keys(),
-      ...this.launching,
-      ...this.queuedLaunches.keys(),
-    ]);
-    for (const conversationId of conversationIds) {
-      this.cancelQueuedLaunches(conversationId);
+    this.lifecycle.dispose();
+    for (const conversationId of this.sessions.keys()) {
       this.bumpGeneration(conversationId);
     }
-    this.lifecycle.dispose();
     this.registry.killAll();
     this.hookServer.stop();
     await Promise.all([...this.promptSpills.keys()].map((key) => this.cleanupPromptSpill(key)));
