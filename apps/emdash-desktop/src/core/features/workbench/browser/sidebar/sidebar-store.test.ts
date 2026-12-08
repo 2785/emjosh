@@ -630,6 +630,13 @@ describe('SidebarStore with a paired computer', () => {
     ]);
   });
 
+  it('offers every computer’s projects for a new task, this computer’s first', () => {
+    initiativesState.initiatives = [];
+    const store = new SidebarStore(managerWithPeer());
+    expect(store.allOrderedProjects.map((project) => project.id)).toEqual(['mine', 'theirs']);
+    expect(store.orderedProjects.map((project) => project.id)).toEqual(['mine']);
+  });
+
   it('keeps paired computers’ pinned tasks out of this computer’s Pinned list', () => {
     initiativesState.initiatives = [];
     const store = new SidebarStore(managerWithPeer());
