@@ -33,6 +33,24 @@ function map(value: Json, visit: (value: Json) => Json): Json {
 
 const keysOf = (value: Record<string, unknown>) => Object.keys(value).sort().join(',');
 
+/**
+ * Changes to a live model's state from the peer, as this app should see them. `delta` is a list
+ * of patches; the ones about a task's active workspace go (see {@link fromPeer}).
+ */
+export function deltaFromPeer(delta: Json, host: string): Json {
+  const patches = Array.isArray(delta)
+    ? delta.filter(
+        (patch) =>
+          !(
+            isPlain(patch) &&
+            Array.isArray(patch['path']) &&
+            patch['path'].includes('activeWorkspace')
+          )
+      )
+    : delta;
+  return fromPeer(patches, host);
+}
+
 /** A value from the peer, as this app should see it (its local things belong to `host`). */
 export function fromPeer(value: Json, host: string): Json {
   return map(value, (current) => {
@@ -58,14 +76,12 @@ export function fromPeer(value: Json, host: string): Json {
     ) {
       return { ...current, type: 'ssh', connectionId: host };
     }
-    // A task's active workspace.
-    if (
-      typeof current['workspaceId'] === 'string' &&
-      typeof current['path'] === 'string' &&
-      current['sshConnectionId'] === undefined &&
-      Object.keys(current).every((key) => key === 'workspaceId' || key === 'path')
-    ) {
-      return { ...current, sshConnectionId: host };
+    // A task's active workspace: it says the paired computer has the task's workspace open. Shown
+    // here it would make this window open that workspace as soon as the list loads, so it is
+    // left out; opening the task provisions it as for any other task.
+    if ('activeWorkspace' in current) {
+      const { activeWorkspace: _left, ...rest } = current;
+      return rest;
     }
     return current;
   });

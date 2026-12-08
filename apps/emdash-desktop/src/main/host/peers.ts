@@ -49,5 +49,5 @@ export function getPeerService(): PeerService {
 export function federateDesktopWire(local: Controller): Controller {
   setPeerProjectsProvider(() => peerSources.projects());
   peerSources.onProjectsChanged(() => appDbPokes.projects.poke({}));
-  return federate(local, () => peerSources.list(), ownership);
+  return federate(local, () => peerSources.list(), ownership, log);
 }
