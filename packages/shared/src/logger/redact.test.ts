@@ -109,3 +109,17 @@ describe('redactAll', () => {
     expect(result).toContain('[REDACTED_EMAIL]');
   });
 });
+
+describe('redactSecrets on adversarial input', () => {
+  it.each([
+    ['dash runs', '-'.repeat(200_000)],
+    ['blank runs after a key', `password${' '.repeat(200_000)}x`],
+    ['escaped line breaks', 'token: \\n'.repeat(20_000)],
+    ['carriage returns', `${'\r'.repeat(200_000)}\n`],
+  ])('finishes quickly and keeps the input readable: %s', (_name, input) => {
+    const started = performance.now();
+    const output = redactSecrets(input);
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(output.length).toBeGreaterThan(0);
+  });
+});

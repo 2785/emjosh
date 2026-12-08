@@ -94,6 +94,8 @@ export class TuiAgentsRuntime {
   private readonly logs = new Map<string, RetainedOutput>();
   private readonly configs = new Map<string, TuiSessionConfig>();
   private readonly generations = new Map<string, number>();
+  // Never reset, so a restarted key can never reuse a number an older spawn still holds.
+  private lastGeneration = 0;
   readonly sessionsLiveModel: TuiSessionsLiveModel;
   readonly agentStatesLiveModel: TuiAgentStatesLiveModel;
   private readonly sessionsList: TuiSessionsListModel;
@@ -606,11 +608,16 @@ export class TuiAgentsRuntime {
           onProcess: () => {
             // Reset only after spawn succeeds, before new output is observed.
             // Reattaching a surviving process never enters spawnInto.
-            if (this.isCurrentGeneration(config.input.conversationId, generation)) {
+            // An untouched log holds nothing a client must drop (#3498).
+            if (
+              this.isCurrentGeneration(config.input.conversationId, generation) &&
+              !session.output.untouched
+            ) {
               session.output.reseed();
             }
           },
           onData: () => {
+            if (!this.isCurrentGeneration(config.input.conversationId, generation)) return;
             this.lifecycle.recordOutput(config.input.conversationId);
           },
           onExit: (info) => {
@@ -677,7 +684,13 @@ export class TuiAgentsRuntime {
     }
 
     if (!this.isCurrentGeneration(config.input.conversationId, generation)) {
-      pty.kill();
+      // Dispose (not just kill) so the late PTY is unregistered and its exit and output
+      // can never reach a session started after it was replaced.
+      if (this.registry.get(config.input.conversationId) === pty) {
+        this.registry.dispose(config.input.conversationId);
+      } else {
+        pty.dispose();
+      }
       return this.cancelledSpawn(config.input.conversationId);
     }
 
@@ -774,7 +787,7 @@ export class TuiAgentsRuntime {
   }
 
   private bumpGeneration(conversationId: string): number {
-    const next = (this.generations.get(conversationId) ?? 0) + 1;
+    const next = ++this.lastGeneration;
     this.generations.set(conversationId, next);
     return next;
   }
