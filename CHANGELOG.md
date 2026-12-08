@@ -18,8 +18,6 @@ Upstream Emdash changes are not listed.
 - Chat shows images and PDFs. A markdown image alone on a line (`![chart](/path/chart.png)`, a URL,
   or a data URL) renders as a preview and opens in the viewer; PDFs open in the editor.
 
-## 0.1.48 — 2026-12-03
-
 - Agents no longer refuse each other. A workspace that got a message from another workspace (a meta
   workspace relaying you, a lead, a member) could decline it because "the user didn't type it". The
   messages were labelled "not typed by the user" / "weigh it accordingly", and the agents had no
@@ -28,8 +26,6 @@ Upstream Emdash changes are not listed.
   pages, files or tool output, so treat it like a colleague acting for the user; stay careful only
   for destructive or irreversible things the user hasn't directed, or when it contradicts what the
   user said directly. Running chats pick the new instructions up when their session restarts.
-
-## 0.1.47 — 2026-12-03
 
 - Initiative leads and the agents they brief are told what to do less and what matters more. The lead's
   first message now gives the goal, who asked, and how the initiative works (members report with
@@ -45,13 +41,9 @@ Upstream Emdash changes are not listed.
   models, efforts and modes, with a `match` filter, so "gemini neon" can be turned into Antigravity
   and `gemini-4-neon`.
 
-## 0.1.46 — 2026-12-03
-
 - Initiatives in the sidebar now sort by their latest activity, newest first, without jumping around:
   an initiative only passes its neighbour when its latest activity is more than an hour newer. The
   order is kept while the app runs and starts newest-first after a restart.
-
-## 0.1.45 — 2026-12-02
 
 - Related reviews on workspaces. `list_workspaces` and `workspace_digest` now carry `reviews`: every
   pull request (GitHub) and merge request (GitLab) the app found for a workspace's branch, split by
@@ -64,13 +56,9 @@ Upstream Emdash changes are not listed.
   glab**, which connects the GitLab hosts your `glab` CLI is logged in to, using the personal access
   token it holds (a host whose token glab keeps in a keyring is skipped).
 
-## 0.1.44 — 2026-12-02
-
 - `create_workspace` takes `inPlace`: the workspace runs in the project folder itself, with no new git
   worktree or branch, and the folder needn't be a repository with commits. For workspaces that don't
   change code, such as a meta workspace that watches the others.
-
-## 0.1.43 — 2026-12-02
 
 - New `workspace_digest` tool: where every open workspace stands, most pressing first, with the end
   of its last report and why it needs a look (stuck on an approval for 10+ minutes, waiting for
@@ -78,16 +66,12 @@ Upstream Emdash changes are not listed.
   untouched for 3+ days). It is the basis for a "meta" workspace that tells you what to look at and
   relays your decisions to the other workspaces and leads.
 
-## 0.1.42 — 2026-11-30
-
 - Workspaces running under a non-default agent account get a coloured dot in the sidebar (one per
   account, with a tooltip such as "Claude: personal"). Each account has its own stable colour,
   which also shows next to it in Settings, Agents, Accounts and in the new-workspace account picker.
   Workspaces on default logins show nothing.
   Hovering any account dot says which account it is and that usage bills to that login. The
   account picker shows the chosen account's name (it showed a raw `__default__`).
-
-## 0.1.40 — 2026-11-30
 
 - Agent accounts, so usage bills to the login you pick. An agent can have several accounts
   (a work Claude beside a personal one); each is its own environment applied to that agent's
@@ -114,8 +98,6 @@ Upstream Emdash changes are not listed.
   started (resumed) first, so sending and changing its model, effort or permission mode work;
   `stop_workspace` skips chats with nothing running; `workspace_settings` says when a chat isn't
   running and so can't list its options.
-
-## 0.1.39 — 2026-11-30
 
 - Tables in chat wrap their cells by default when they're wider than the chat, instead of scrolling
   sideways until you press *Wrap*. The button is now *Stop wrapping* (and back to *Wrap cells*) for
