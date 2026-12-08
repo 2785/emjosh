@@ -65,9 +65,4 @@ export const peersContract = defineContract({
     input: z.object({ id: z.string(), name: z.string().min(1) }),
     output: z.void(),
   }),
-  /** Opens a window onto that computer's app, on a workspace when one is given. */
-  open: procedure({
-    input: z.object({ id: z.string(), workspaceId: z.string().optional() }),
-    output: z.void(),
-  }),
 });

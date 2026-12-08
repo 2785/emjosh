@@ -2,7 +2,6 @@ import { Clock, FolderInput, MessageSquareShare, Settings } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
 import React from 'react';
 import { automationsViewDef } from '@core/features/automations/contributions/views';
-import { PeersSidebarSection } from '@core/features/peers/contributions/browser/peers-sidebar-section';
 import { settingsViewDef } from '@core/features/settings/contributions/views';
 import { useOpenModal } from '@core/manifests/browser/modal-api';
 import { IS_PERSONAL } from '@core/primitives/app-identity/api/app-identity';
@@ -71,7 +70,6 @@ export const LeftSidebar: React.FC = observer(function LeftSidebar() {
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-          <PeersSidebarSection />
         </SidebarContent>
         <SidebarFooter>
           <SidebarMenu>

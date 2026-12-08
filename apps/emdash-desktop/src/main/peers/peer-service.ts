@@ -18,8 +18,6 @@ import type { PeerHost, PeerHostsStore } from './peer-hosts-store';
 
 export type PeerServiceDeps = {
   store: PeerHostsStore;
-  /** Opens (or focuses) the window onto a computer's app. */
-  openWindow(host: PeerHost & { token: string }, workspaceId?: string): Promise<void>;
   /** Where files fetched from other computers land by default. */
   inbox: string;
 };
@@ -101,10 +99,6 @@ export class PeerService implements PeersOperations {
 
   async rename(id: string, name: string): Promise<void> {
     await this.deps.store.rename(id, name.trim());
-  }
-
-  async open(id: string, workspaceId?: string): Promise<void> {
-    await this.deps.openWindow(await this.resolve(id), workspaceId);
   }
 
   /** Types a message into a workspace on another computer, from `fromWorkspace` here. */

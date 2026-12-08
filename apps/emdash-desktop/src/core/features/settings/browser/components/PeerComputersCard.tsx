@@ -9,7 +9,7 @@ import {
 import { SettingRow } from '@core/features/settings/browser/components/SettingRow';
 import { PRODUCT_NAME } from '@core/primitives/app-identity/api/app-identity';
 
-/** Settings → General → Other computers: pair with and open the user's other copies of the app. */
+/** Settings → General → Other computers: pair with the user's other copies of the app, so agents can message them and copy files. */
 export function PeerComputersCard() {
   const { computerName, computers } = usePeerOverview();
   const [name, setName] = useState('');
@@ -78,16 +78,6 @@ export function PeerComputersCard() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  disabled={busy || !reachable}
-                  onClick={() =>
-                    void act(async () => (await getPeersClient()).open({ id: computer.id }), 'Open')
-                  }
-                >
-                  Open
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
                   disabled={busy}
                   onClick={() =>
                     void act(
@@ -104,7 +94,7 @@ export function PeerComputersCard() {
         ))}
         <SettingRow
           title="Pair with another computer"
-          description={`On the other computer, turn on Remote control and Serve on tailnet (Settings → Remote control), then Create code. Enter its address and the code here. Its workspaces then show in the sidebar, and agents here can message them and copy files. Pair the other way too so its agents can reach this one.`}
+          description={`On the other computer, turn on Remote control and Serve on tailnet (Settings → Remote control), then Create code. Enter its address and the code here. Agents here can then message its workspaces and copy files to and from it. Pair the other way too so its agents can reach this one.`}
           control={
             <div className="flex flex-col items-end gap-2">
               <Input
