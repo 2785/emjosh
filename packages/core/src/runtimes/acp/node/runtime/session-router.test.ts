@@ -18,24 +18,59 @@ describe('SessionRouter', () => {
     expect(target.onSessionUpdate).not.toHaveBeenCalled();
   });
 
-  it('routes the requested and rebound session ids during one scoped load', () => {
+  it('routes only the requested session id during a load and reports others as strays', () => {
     const target = targetSpy();
     const router = new SessionRouter(target, noopLogger);
     const connection = context(1);
-    const endLoad = router.beginLoad('claude:/repo:1', 'requested', 'conversation-a');
+    const owner = 'claude:/repo:1';
+    const endLoad = router.beginLoad(owner, 'requested', 'conversation-a');
 
     router.onSessionUpdate(connection, notification('requested', 'first'), event('first'));
-    router.onSessionUpdate(connection, notification('rebound', 'first'), event('first'));
+    router.onSessionUpdate(connection, notification('other', 'first'), event('first'));
 
-    expect(target.onSessionUpdate).toHaveBeenCalledTimes(2);
     expect(target.onSessionUpdate.mock.calls.map(([, , params]) => params.sessionId)).toEqual([
       'requested',
-      'rebound',
     ]);
+    expect(router.strayLoadSessionIds(owner)).toEqual(['other']);
 
     endLoad();
     router.onSessionUpdate(connection, notification('unknown', 'after'), event('after'));
-    expect(target.onSessionUpdate).toHaveBeenCalledTimes(2);
+    expect(target.onSessionUpdate).toHaveBeenCalledTimes(1);
+    expect(router.strayLoadSessionIds(owner)).toEqual([]);
+  });
+
+  it('delivers updates sent before a session/new answer to the new session only', () => {
+    const target = targetSpy();
+    const router = new SessionRouter(target, noopLogger);
+    const connection = context(1);
+    const owner = 'claude:/repo:1';
+    router.register(owner, 'existing', 'conversation-a');
+    const pending = router.beginNew(owner);
+
+    router.onSessionUpdate(connection, notification('fresh', 'commands'), event('commands'));
+    router.onSessionUpdate(connection, notification('stray', 'noise'), event('noise'));
+    expect(target.onSessionUpdate).not.toHaveBeenCalled();
+
+    pending.claim('fresh', 'conversation-b');
+
+    expect(target.onSessionUpdate).toHaveBeenCalledTimes(1);
+    expect(target.onSessionUpdate.mock.calls[0]?.[0]).toBe('conversation-b');
+    router.onSessionUpdate(connection, notification('stray', 'later'), event('later'));
+    expect(target.onSessionUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops updates held for a session/new that ends without an answer', () => {
+    const target = targetSpy();
+    const router = new SessionRouter(target, noopLogger);
+    const connection = context(1);
+    const owner = 'claude:/repo:1';
+    const pending = router.beginNew(owner);
+    router.onSessionUpdate(connection, notification('lost', 'a'), event('a'));
+
+    pending.end();
+    router.register(owner, 'lost', 'conversation-a');
+
+    expect(target.onSessionUpdate).not.toHaveBeenCalled();
   });
 
   it('rejects overlapping provisional loads for one process owner', () => {
