@@ -25,7 +25,8 @@ const WsClient = WsClientImpl as unknown as new (
 const PROJECT_LIST_TOPIC = 'projects.projectList.list';
 const PROJECT_LIST_TIMEOUT_MS = 3000;
 
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+function withTimeout<T>(value: T | Promise<T>, ms: number): Promise<T> {
+  const promise = Promise.resolve(value);
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Timed out')), ms);
     promise.then(
