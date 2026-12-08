@@ -27,7 +27,7 @@ function personalUpdateItems() {
     },
     {
       label: `Reload ${PRODUCT_NAME}`,
-      click: () => personalReloadService.reload(),
+      click: () => void personalReloadService.reload().catch(() => {}),
     },
   ];
 }

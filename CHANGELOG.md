@@ -3,6 +3,14 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.56 — unreleased
+
+- "Check for Updates…" → "Reload Now" now loads the new version. Reload only knew about a staged
+  build it had seen on its poll (every 3 seconds), so clicking Reload Now right after the check
+  finished downloading reopened the old version; the sidebar button worked because by then the
+  poll had caught up. Reload now looks at the stage itself before restarting, and a failed
+  reload from that dialog is reported instead of silently doing nothing.
+
 ## 0.1.55 — unreleased
 
 - A paired computer's pinned workspaces are listed first in its sidebar section and are never

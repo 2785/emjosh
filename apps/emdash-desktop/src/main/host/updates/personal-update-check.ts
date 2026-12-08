@@ -12,7 +12,7 @@ export type PersonalUpdateCheckDeps = {
   }): Promise<number>;
   /** A passing notification that doesn't block. */
   notify(title: string, body: string): void;
-  reload(): void;
+  reload(): void | Promise<void>;
 };
 
 /** "Check for Updates…": checks now and reports the outcome, offering Reload when ready. */
@@ -61,5 +61,15 @@ export async function runPersonalUpdateCheck(deps: PersonalUpdateCheckDeps): Pro
     detail: `Reload now to switch to it, or later with Reload in the sidebar.`,
     buttons: ['Reload Now', 'Later'],
   });
-  if (choice === 0) deps.reload();
+  if (choice !== 0) return;
+  try {
+    await deps.reload();
+  } catch (error) {
+    await deps.showMessage({
+      type: 'error',
+      message: "Couldn't reload",
+      detail: error instanceof Error ? error.message : String(error),
+      buttons: ['OK'],
+    });
+  }
 }
