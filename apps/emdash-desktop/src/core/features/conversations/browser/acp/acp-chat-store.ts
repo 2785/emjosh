@@ -55,6 +55,7 @@ import {
   asValueSource,
 } from './acp-live-session';
 import { bindSessionTerminalOutputs } from './acp-terminal-output-binding';
+import { watchReturnedPrompts } from './returned-prompts-handback';
 import {
   findRunningCommand,
   type RunningCommand,
@@ -237,18 +238,16 @@ export class AcpChatStore {
         }
       }
     );
-    this._draftHandle.autoPersist(
-      () => ({
-        version: '1' as const,
-        text: this.draftText.slice(0, ACP_DRAFT_MAX_LENGTH),
-        attachments: this.draftAttachments.map(({ ref }) => ({
-          id: ref.id,
-          mimeType: ref.mimeType,
-          name: ref.name,
-        })),
-      }),
-      this._scope
-    );
+    const draftValue = () => ({
+      version: '1' as const,
+      text: this.draftText.slice(0, ACP_DRAFT_MAX_LENGTH),
+      attachments: this.draftAttachments.map(({ ref }) => ({
+        id: ref.id,
+        mimeType: ref.mimeType,
+        name: ref.name,
+      })),
+    });
+    this._draftHandle.autoPersist(draftValue, this._scope);
     void this._draftSpace.ready.then(
       () => {
         runInAction(() => {
@@ -260,6 +259,26 @@ export class AcpChatStore {
           }));
         });
         void this._rehydrateDraftAttachmentPreviews();
+        if (this._disposed) return;
+        this._scope.add(
+          watchReturnedPrompts(() => this.session?.sessionState.current().returnedPrompts, {
+            conversationId: this.conversationId,
+            composer: this.composerModel,
+            draftText: this._draftText,
+            clearPendingIfReturned: (prompts) => {
+              const pending = this.chatState.session.state.pendingPrompt;
+              if (pending && prompts.some((p) => p.id === pending.id)) {
+                this.chatState.session.setPendingPrompt(null);
+              }
+            },
+            attachmentIds: () => this.draftAttachments.map(({ ref }) => ref.id),
+            addAttachments: (added) => this.addDraftAttachments(added.map((ref) => ({ ref }))),
+            draft: this._draftHandle,
+            draftValue,
+            session: () => (this._disposed ? null : this.session),
+            toast: { info: toast.info, error: (title, error) => this._toastError(title, error) },
+          })
+        );
       },
       (error: unknown) => getMementoClient().reportError(error)
     );

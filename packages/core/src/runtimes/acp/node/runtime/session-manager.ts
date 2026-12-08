@@ -103,6 +103,8 @@ type SuspendedIntentEntry = {
 
 /** Quiet time before a conversation's settled history is written to the cache. */
 const HISTORY_CACHE_DEBOUNCE_MS = 2_000;
+/** How long a stop waits to learn whether the prompt in flight was refused by a closed agent. */
+const UNSENT_SETTLE_MS = 500;
 
 export class SessionManager {
   readonly sessionHost: AcpSessionLiveHost = createAcpSessionLiveHost();
@@ -436,6 +438,7 @@ export class SessionManager {
     if (!retained && !this.suspendedIntents.has(conversationId)) {
       return acpErr.conversationNotFound(conversationId);
     }
+    retained?.forgetReturnedPrompt(id); // a returned prompt the composer has taken back
     const record = this.readyRecord(conversationId);
     return record ? record.cell.removeQueuedPrompt(id) : ok();
   }
@@ -458,6 +461,18 @@ export class SessionManager {
   }
 
   async stop(conversationId: string, cause = 'user'): Promise<Result<void, never>> {
+    const ending = this.retained.get(conversationId);
+    const record = ending?.readyRecord();
+    if (ending && record && cause === 'process-exited') {
+      // The prompt in flight is known unsent only once its request fails: wait for the pipe to
+      // close (bounded), then return all of them at once and in order. One found later was in
+      // flight, so ahead of the others.
+      await record.cell.settlePendingSend(UNSENT_SETTLE_MS);
+      const taken = record.cell.takeUnsentPrompts((late) =>
+        ending.returnPrompts(late, taken[0]?.id)
+      );
+      ending.returnPrompts(taken);
+    }
     await this.evict(conversationId, { cause, intent: 'suspend' });
     const entry = this.retained.get(conversationId);
     entry?.suspend();
