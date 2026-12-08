@@ -43,6 +43,7 @@ import type { CommandProvider } from './command-provider';
 import type {
   Block,
   BlockId,
+  ImageBlock,
   InlineBreak,
   InlineCode as ICode,
   InlineMention,
@@ -71,6 +72,12 @@ const processor = unified()
   .use(remarkResolveReferences)
   .use(remarkInlineMentions)
   .freeze();
+
+/** The image of a paragraph that holds nothing else (blank text aside), else null. */
+function onlyImage(children: PhrasingContent[]): Image | null {
+  const content = children.filter((child) => !(child.type === 'text' && child.value.trim() === ''));
+  return content.length === 1 && content[0]!.type === 'image' ? (content[0] as Image) : null;
+}
 
 // ── Inline phrasing → InlineRun[] ───────────────────────────────────────────
 
@@ -262,6 +269,16 @@ function blockToBlocks(
 
     case 'paragraph': {
       const parent = node as Parent;
+      const only = onlyImage(parent.children as PhrasingContent[]);
+      if (only && !inQuote) {
+        blocks.push({
+          kind: 'image',
+          id: nextId(),
+          src: only.url,
+          alt: only.alt ?? '',
+        } satisfies ImageBlock);
+        break;
+      }
       const runs = phrasingsToRuns(parent.children as PhrasingContent[]);
       if (runs.length > 0) {
         blocks.push({

@@ -37,6 +37,7 @@ export const CONTROL_MCP_INSTRUCTIONS = `You are running in an Emjosh workspace:
 - If you are a member of an initiative (current_workspace shows one and you are not its lead), do your part, and post_message to the lead (toWorkspaceId) when you finish (kind done, with what you checked), get blocked (kind blocked), or need a decision (kind decision); only those wake the lead. Mark anything else kind fyi, which the lead reads when it wants. Don't acknowledge broadcasts, and don't reply unless something changed or you were asked. You receive messages addressed to you, the user's posts, and the lead's broadcasts; subscribe to more only if your work needs other workspaces' updates. Check read_messages before ending a turn so instructions sent mid-turn aren't missed.
 - Unless you lead an initiative, keep work that belongs in this repository here; don't create workspaces for it.
 - Waiting on something outside this chat (CI pipelines, deploys, reviews, another workspace): nothing tells you when it finishes, and once your turn ends nobody is watching it. Run a background shell loop that checks every 30 to 60 seconds and exits when it is done or after a time limit (about 45 minutes), so its exit is what wakes you, for example \`until <check>; do sleep 30; done\`. Don't end your turn to wait, and don't schedule long or repeated wakeups to poll: each one re-reads the whole conversation.
+- The user may have other computers running Emjosh, paired over Tailscale: list_computers, list_remote_workspaces and send_to_remote_workspace reach their workspaces (a reply goes back the same way), and send_file_to_computer / fetch_file_from_computer copy files like scp. Name the computer whenever you mention a remote workspace to the user.
 - What the user does in a workspace's chat from the app has dedicated tools: workspace_settings and update_workspace_settings (model, effort, permission mode), send_to_workspace, stop_workspace, add_workspace_agent and pin_workspaces. Everything else the user can do in the app is reachable through the app API.
 - Anything else the Emjosh app can do (its settings, automations, MCP servers, skills, prompt library, project settings, conversations, terminals, pull requests, and so on) is reachable through the app API: find operations with app_api_list, read their input with app_api_describe, then app_api_call or app_api_read. Use the dedicated tools above where one fits. Confirm with the user before anything destructive (deleting projects, workspaces, conversations, files or automations) they did not explicitly ask for.
 - To look at a web page (docs, a deployed site, a local dev server, a UI you built), use the browser_* tools instead of a separate browser CLI: browser_open, then browser_snapshot to read it and browser_click / browser_type to act on elements by ref. Pages are yours alone, hidden, and use a separate Agent profile, so they are signed out of the user's accounts; browser_show lets the user watch or sign in.
@@ -679,6 +680,84 @@ export function buildControlMcpServer(
       },
     },
     async (input) => json(await service.sendToWorkspace(caller, input))
+  );
+
+  const computer = z.string().describe('A paired computer by name or id; see list_computers.');
+
+  server.registerTool(
+    'list_computers',
+    {
+      description:
+        "List the user's other computers running Emjosh that this computer is paired with " +
+        '(over Tailscale). Their workspaces are listed by list_remote_workspaces.',
+      inputSchema: {},
+    },
+    async () => json(await service.listComputers())
+  );
+
+  server.registerTool(
+    'list_remote_workspaces',
+    {
+      description:
+        "List the workspaces on one of the user's other computers (id, name, project, branch, " +
+        'agent status, last activity). The ids work with send_to_remote_workspace.',
+      inputSchema: { computer },
+    },
+    async (input) => json(await service.remoteWorkspaces(input.computer))
+  );
+
+  server.registerTool(
+    'send_to_remote_workspace',
+    {
+      description:
+        "Type a message into a workspace's chat on another of the user's computers, like " +
+        'send_to_workspace but across the tailnet. It arrives marked as coming from your ' +
+        'workspace and computer; the other agent can answer with send_to_remote_workspace the ' +
+        'other way (give it your workspace id in the message).',
+      inputSchema: {
+        computer,
+        workspaceId: z.string().describe('A workspace id on that computer.'),
+        message: z.string().min(1),
+        conversationId,
+        placement: z.enum(['auto', 'queue', 'steer', 'interrupt']).optional(),
+      },
+    },
+    async (input) => json(await service.sendToRemoteWorkspace(caller, input))
+  );
+
+  server.registerTool(
+    'send_file_to_computer',
+    {
+      description:
+        "Copy a file from this computer to another of the user's computers over Tailscale, " +
+        "like scp. Without remotePath it lands in that computer's ~/Emjosh Transfers folder. " +
+        'Remote paths must be under the home or temp folder (not credential folders). ' +
+        'Existing files are kept unless overwrite is set.',
+      inputSchema: {
+        computer,
+        localPath: z.string().describe('Absolute path of the file here.'),
+        remotePath: z.string().optional().describe('Absolute destination path there.'),
+        overwrite: z.boolean().optional(),
+      },
+    },
+    async (input) => json(await service.sendFileToComputer(input))
+  );
+
+  server.registerTool(
+    'fetch_file_from_computer',
+    {
+      description:
+        "Copy a file from another of the user's computers to this one over Tailscale, like " +
+        'scp. Without localPath it lands in ~/Emjosh Transfers here. Remote paths must be ' +
+        "under that computer's home or temp folder (not credential folders).",
+      inputSchema: {
+        computer,
+        remotePath: z.string().describe('Absolute path of the file there.'),
+        localPath: z.string().optional().describe('Absolute destination path here.'),
+        overwrite: z.boolean().optional(),
+      },
+    },
+    async (input) => json(await service.fetchFileFromComputer(input))
   );
 
   server.registerTool(

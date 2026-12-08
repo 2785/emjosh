@@ -6,7 +6,12 @@ import type { Logger } from '@emdash/shared/logger';
 import type { WireTransport } from '@emdash/wire/rpc';
 import type { WorkspaceControlService } from '@core/features/workspace-control/node/workspace-control-service';
 import type { NotificationSink } from '@core/services/notifications/api/ports';
-import { startRemoteControlServer, type RemoteControlServer } from './remote-control-server';
+import type { TransferPolicy } from './peer-files';
+import {
+  startRemoteControlServer,
+  type PeerApi,
+  type RemoteControlServer,
+} from './remote-control-server';
 import type { RemoteControlStore } from './remote-control-store';
 import { sendWebPush } from './web-push';
 
@@ -51,6 +56,10 @@ export type RemoteControlServiceDeps = {
   iconFile: string;
   productName: string;
   serveWire(transport: WireTransport): Unsubscribe;
+  /** This computer's name as its owner knows it. */
+  computerName(): Promise<string>;
+  version: string;
+  transfers: TransferPolicy;
   logger: Logger;
 };
 
@@ -64,7 +73,10 @@ export class RemoteControlService {
   private tailscaleBinary: string | null | undefined;
   /** Where to turn Serve on for the tailnet, when the last attempt found it off. */
   private tailscaleSetupUrl: string | null = null;
-  private workspaceControl: Pick<WorkspaceControlService, 'createWorkspace'> | null = null;
+  private workspaceControl: Pick<
+    WorkspaceControlService,
+    'createWorkspace' | 'listWorkspaces' | 'sendFromPeer'
+  > | null = null;
 
   constructor(private readonly deps: RemoteControlServiceDeps) {}
 
@@ -103,7 +115,9 @@ export class RemoteControlService {
   }
 
   /** Provided once workspace control is up; creating workspaces waits for it. */
-  setWorkspaceControl(service: Pick<WorkspaceControlService, 'createWorkspace'>): void {
+  setWorkspaceControl(
+    service: Pick<WorkspaceControlService, 'createWorkspace' | 'listWorkspaces' | 'sendFromPeer'>
+  ): void {
     this.workspaceControl = service;
   }
 
@@ -201,6 +215,7 @@ export class RemoteControlService {
         iconFile: this.deps.iconFile,
         productName: this.deps.productName,
         store: this.deps.store,
+        peer: this.peerApi(),
         serveWire: this.deps.serveWire,
         onError: (error) => this.deps.logger.warn('Remote control server error', { error }),
       });
@@ -214,6 +229,34 @@ export class RemoteControlService {
             : String(error);
       this.deps.logger.warn('Remote control server did not start', { error });
     }
+  }
+
+  private peerApi(): PeerApi {
+    const control = () => {
+      if (!this.workspaceControl) throw new Error('Workspaces are not ready yet.');
+      return this.workspaceControl;
+    };
+    return {
+      computerName: () => this.deps.computerName(),
+      version: this.deps.version,
+      transfers: this.deps.transfers,
+      listWorkspaces: async () =>
+        (await control().listWorkspaces({})).map((workspace) => ({
+          id: workspace.id,
+          name: workspace.name,
+          projectId: workspace.projectId,
+          projectName: workspace.projectName,
+          branch: workspace.branch,
+          agentStatus: workspace.agentStatus,
+          lastActivityAt: workspace.lastActivityAt,
+          archived: workspace.archived,
+          ...(workspace.label && { label: workspace.label }),
+        })),
+      sendMessage: async (input) => {
+        const sent = await control().sendFromPeer(input);
+        return { workspaceId: sent.workspaceId, conversationId: sent.conversationId };
+      },
+    };
   }
 
   private async stopServer(): Promise<void> {

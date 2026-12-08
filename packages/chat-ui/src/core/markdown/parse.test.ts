@@ -283,13 +283,13 @@ describe('reference-style links and images', () => {
   });
 
   it('resolves an image reference to its alt text and URL', () => {
-    const link = linkRun(firstProseRuns('![the alt][img]\n\n[img]: https://i.com/x.png'));
+    const link = linkRun(firstProseRuns('see ![the alt][img]\n\n[img]: https://i.com/x.png'));
     expect(link?.text).toBe('the alt');
     expect(link?.href).toBe('https://i.com/x.png');
   });
 
   it('uses the first definition when normalized identifiers are duplicated', () => {
-    for (const reference of ['[link][duplicate]', '![image][DUPLICATE]']) {
+    for (const reference of ['[link][duplicate]', 'see ![image][DUPLICATE]']) {
       const markdown = `${reference}\n\n[duplicate]: https://first.example\n[DUPLICATE]: https://last.example`;
       const link = linkRun(firstProseRuns(markdown));
       expect(link?.href).toBe('https://first.example');
@@ -342,5 +342,17 @@ describe('math delimiters', () => {
       { kind: 'text', text: 'bold', bold: true },
       { kind: 'text', text: ' $$x$$ tail' },
     ]);
+  });
+});
+
+describe('image-only paragraphs', () => {
+  it('becomes an image block', () => {
+    const blocks = parseMarkdownToBlocks('t', '![chart](/tmp/chart.png)', nullProvider);
+    expect(blocks).toMatchObject([{ kind: 'image', src: '/tmp/chart.png', alt: 'chart' }]);
+  });
+
+  it('stays prose when text surrounds the image', () => {
+    const blocks = parseMarkdownToBlocks('t', 'see ![chart](/tmp/chart.png) here', nullProvider);
+    expect(blocks.map((b) => b.kind)).toEqual(['prose']);
   });
 });

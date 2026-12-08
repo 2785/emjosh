@@ -21,6 +21,7 @@ import { createClaudeSearchModel } from '@main/core/workspace-control/search-mod
 import type { DesktopRuntimes } from '@main/gateway/desktop-runtimes';
 import { serveDesktopWire } from '@main/gateway/desktop-wire';
 import { AgentBrowser } from '@main/host/browser/agent-browser';
+import { getPeerService } from '@main/host/peers';
 import { getRemoteControlService } from '@main/host/remote-control';
 import { log } from '@main/lib/logger';
 import { buildLaunchedToolEnv } from '@main/lib/userEnv';
@@ -93,6 +94,7 @@ export async function bootControllers(
             version: app.getVersion(),
             logger: log,
             agentBrowser,
+            peers: getPeerService(),
             onAgentEvent: (handler) => agentStatusService.on('agent:event', handler),
             transcripts: {
               acpHistory: join(app.getPath('userData'), 'acp-history'),

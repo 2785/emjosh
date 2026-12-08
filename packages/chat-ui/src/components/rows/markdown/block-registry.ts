@@ -1,6 +1,7 @@
 import type { Block } from '@core/markdown/document';
 import type { BlockDef } from './block-def';
 import { codeBlockDef } from './code/code.def';
+import { imageBlockDef } from './image/image.def';
 import { mermaidBlockDef } from './mermaid/mermaid.def';
 import { proseBlockDef } from './prose/prose.def';
 import { ruleBlockDef } from './rule/rule.def';
@@ -13,4 +14,5 @@ export const BLOCK_REGISTRY: Record<Block['kind'], BlockDef<any, any>> = {
   table: tableBlockDef,
   rule: ruleBlockDef,
   mermaid: mermaidBlockDef,
+  image: imageBlockDef,
 };

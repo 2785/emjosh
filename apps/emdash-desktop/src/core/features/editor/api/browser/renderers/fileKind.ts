@@ -63,6 +63,7 @@ export function getFileKind(filePath: string): Exclude<ManagedFileKind, 'too-lar
   if (ext === 'csv') return 'csv';
   if (ext === 'md' || ext === 'mdx') return 'markdown';
   if (HTML_EXTS.has(ext)) return 'html';
+  if (ext === 'pdf') return 'pdf';
   if (BINARY_EXTS.has(ext)) return 'binary';
   return 'text';
 }
@@ -80,7 +81,7 @@ export function isMonacoBackedKind(kind: ManagedFileKind): boolean {
 /** True for files the diff viewer must not load into Monaco. */
 export function isBinaryForDiff(filePath: string): boolean {
   const kind = getFileKind(filePath);
-  return kind === 'binary' || kind === 'image' || kind === 'svg';
+  return kind === 'binary' || kind === 'pdf' || kind === 'image' || kind === 'svg';
 }
 
 /** True for files the diff viewer renders as an `<img>` preview instead of text. */

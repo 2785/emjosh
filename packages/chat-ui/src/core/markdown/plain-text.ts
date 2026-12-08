@@ -22,6 +22,7 @@ export function blockPlainText(block: Block): string {
   }
   if (block.kind === 'code') return block.code;
   if (block.kind === 'mermaid') return block.source;
+  if (block.kind === 'image') return block.alt;
   if (block.kind === 'table') {
     const allRows = [block.header, ...block.rows];
     return allRows.map((row) => row.join(' | ')).join('\n');

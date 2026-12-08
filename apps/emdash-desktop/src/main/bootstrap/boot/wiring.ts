@@ -20,6 +20,7 @@ import { browserWebContentsRegistry } from '@main/host/browser/browser-webconten
 import { browserOperations } from '@main/host/browser/controller';
 import { createDevPerfOperations } from '@main/host/dev-perf/controller-operations';
 import { writeRendererLogEntry } from '@main/host/file-logger';
+import { getPeerService } from '@main/host/peers';
 import { getRemoteControlService } from '@main/host/remote-control';
 import { setTrayVisible } from '@main/host/tray';
 import { updateOperations } from '@main/host/updates/controller-operations';
@@ -65,6 +66,7 @@ export function createDesktopWireOptions(
     db: database.db,
     devPerfOperations: createDevPerfOperations(runtimes),
     remoteControl: getRemoteControlService(),
+    peers: getPeerService(),
     editorBuffer: database.editorBuffer,
     github: {
       cliAccountImporter: github.cliImport,

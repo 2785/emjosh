@@ -45,6 +45,7 @@ import {
   type ControlReview,
   humanizeSlug,
   type WorkspaceControlDeps,
+  type PeerTools,
   WorkspaceControlService,
 } from '@core/features/workspace-control/node/workspace-control-service';
 import { WorkspaceConversations } from '@core/features/workspace-control/node/workspace-conversations';
@@ -216,6 +217,8 @@ export async function startWorkspaceControl(
     deliveryWindow?: Partial<typeof DEFAULT_DELIVERY_WINDOW>;
     /** Browser pages agents can drive. */
     agentBrowser?: AgentBrowserPort;
+    /** The user's other computers, for messages and file transfers. */
+    peers?: PeerTools;
     /** Subscribes to live agent status events; returns the unsubscribe function. */
     onAgentEvent?(
       handler: (event: {
@@ -885,6 +888,7 @@ export async function startWorkspaceControl(
 
   deps.initiatives = initiatives;
   if (extras.agentBrowser) deps.browser = extras.agentBrowser;
+  if (extras.peers) deps.peers = extras.peers;
   if (extras.appWire) deps.appApi = new AppApi(appApiCatalog(desktopWireContract), extras.appWire);
   if (extras.appWire) {
     deps.appApi = new AppApi(appApiCatalog(desktopWireContract), extras.appWire);

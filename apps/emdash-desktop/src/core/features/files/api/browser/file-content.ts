@@ -61,6 +61,20 @@ export async function readImageFile(ref: HostFileRef) {
   };
 }
 
+/** Reads a file's bytes as a Blob of the given type, for viewers that need an object URL (PDF). */
+export async function readFileBlob(ref: HostFileRef, type: string) {
+  const client = await getFilesClient();
+  const result = await client.fs.readBytes({ uri: encodeResourceUri(ref) });
+  if (!result.success) return result;
+  const bytes = await result.data.bytes();
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return {
+    success: true as const,
+    data: { blob: new Blob([buffer], { type }), truncated: result.data.meta.truncated },
+  };
+}
+
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

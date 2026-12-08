@@ -67,6 +67,9 @@ export function blocksToMarkdown(blocks: readonly Block[]): string {
       case 'mermaid':
         parts.push(`\`\`\`mermaid\n${block.source}\n\`\`\``);
         break;
+      case 'image':
+        parts.push(`![${block.alt}](${block.src})`);
+        break;
       case 'rule':
         parts.push('---');
         break;
@@ -141,6 +144,9 @@ export function blocksToHtml(blocks: readonly Block[]): string {
         break;
       case 'mermaid':
         out.push(`<pre><code>${escapeHtml(block.source)}</code></pre>`);
+        break;
+      case 'image':
+        out.push(`<p><img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt)}"></p>`);
         break;
       case 'rule':
         out.push('<hr>');
