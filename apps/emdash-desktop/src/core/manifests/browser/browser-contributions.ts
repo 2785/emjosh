@@ -6,7 +6,6 @@ import { initiativesBrowserContributions } from '@core/features/initiatives/cont
 import { integrationsBrowserContributions } from '@core/features/integrations/contributions/browser';
 import { libraryBrowserContributions } from '@core/features/library/contributions/browser';
 import { machinesBrowserContributions } from '@core/features/machines/contributions/browser';
-import { peersBrowserContributions } from '@core/features/peers/contributions/browser';
 import { projectsBrowserContributions } from '@core/features/projects/contributions/browser';
 import { settingsBrowserContributions } from '@core/features/settings/contributions/browser';
 import { skillsBrowserContributions } from '@core/features/skills/contributions/browser';
@@ -18,7 +17,6 @@ import { workspaceControlBrowserContributions } from '@core/features/workspace-c
 export const featureViewRuntimes = [
   ...workbenchBrowserContributions.views,
   ...automationsBrowserContributions.views,
-  ...peersBrowserContributions.views,
   ...projectsBrowserContributions.views,
   ...settingsBrowserContributions.views,
   ...tasksBrowserContributions.views,

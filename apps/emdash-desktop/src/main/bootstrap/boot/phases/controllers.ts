@@ -115,6 +115,9 @@ export async function bootControllers(
       const remoteControl = getRemoteControlService();
       scope.add(services.notifications.registerSink(remoteControl.pushSink()));
       scope.add(() => remoteControl.dispose());
+      void getPeerService()
+        .syncSources()
+        .catch((error: unknown) => log.warn('Could not connect to paired computers', { error }));
       void remoteControl
         .initialize()
         .catch((error: unknown) => log.warn('Remote control did not start', { error }));

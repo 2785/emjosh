@@ -5,12 +5,15 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.51 — unreleased
 
-- Other computers show up in the sidebar, in this window. Each paired computer gets a coloured
-  section listing its own Emjosh workspaces (the real ones, as the web app shows them); clicking
-  one opens that computer's app on the workspace in this window's main area, under a bar with the
-  computer's name and colour, without its own sidebar. It needs the other computer to be on this
-  version too (it serves the embedded mode). Replaces the earlier idea of adding the machine as a
-  remote host; hosting for remote machines stays available under Settings → Machines.
+- Other computers' workspaces show up natively in this window. Pair a computer (Settings → General →
+  Other computers) and its projects appear in the project list with its name on them; its
+  workspaces, chats and files then load from that computer over Tailscale instead of this
+  computer's database. Requests are routed to the computer by the host or ids they name, and its
+  local things are shown as living on a remote host so nothing of theirs is mistaken for this
+  computer's. The paired computer needs to run 0.1.49 or later. Replaces the earlier window and
+  webview views of the other computer's app. Early: expect gaps in what works on a remote
+  project (anything that needs the other computer's own services, such as remote machine
+  management or file uploads).
 
 - Queued messages are no longer lost when the agent exits. Messages the agent never received come
   back into the message box, after anything already typed there, with a notice.

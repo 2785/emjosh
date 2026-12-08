@@ -7,4 +7,3 @@ export {
   type SlotSpec,
 } from './define-layout';
 export { workbenchLayout } from './workbench-layout';
-export { isEmbeddedInHost } from './embedded';

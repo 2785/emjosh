@@ -4,6 +4,7 @@ import { err, ok } from '@emdash/shared';
 import { createScope } from '@emdash/shared/concurrency';
 import type { Contract, ContractImpl, LeasedLiveModelProvider } from '@emdash/wire/rpc';
 import { cell, expose, family, query, type Cell, type Family } from '@emdash/wire/state';
+import { listPeerProjects } from '@core/features/peers/api/node/peer-projects';
 import {
   projectsWireContract,
   type ProjectListData,
@@ -117,7 +118,9 @@ function createProjectListProvider(projectOperations: ReturnType<typeof createPr
     projectsWireContract.projectList,
     {
       list: query<ProjectListData>({
-        fetch: async () => ({ projects: await projectOperations.getProjects() }),
+        fetch: async () => ({
+          projects: [...(await projectOperations.getProjects()), ...(await listPeerProjects())],
+        }),
         pokes: [appDbPokes.projects.subscription()],
         scope,
       }),

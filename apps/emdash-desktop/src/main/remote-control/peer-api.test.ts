@@ -21,8 +21,6 @@ import {
   tokenFromSetCookie,
   uploadToPeer,
 } from '../peers/peer-client';
-import { PeerHostsStore } from '../peers/peer-hosts-store';
-import { PeerService } from '../peers/peer-service';
 import { createTransferPolicy } from './peer-files';
 import {
   startRemoteControlServer,
@@ -184,30 +182,6 @@ describe('peer api', () => {
       })
     ).rejects.toThrow(/not available/);
     expect(existsSync(join(home, '.ssh', 'authorized_keys'))).toBe(false);
-  });
-
-  it('prepares a webview onto a workspace of the computer', async () => {
-    const hosts = new PeerHostsStore(join(dir, 'peers.json'), {
-      encrypt: (plain) => plain,
-      decrypt: (sealed) => sealed,
-    });
-    const host = await hosts.add({ name: 'Studio', url: base, token });
-    const service = new PeerService({
-      store: hosts,
-      inbox: join(dir, 'inbox'),
-      prepareEmbed: async (prepared) => `persist:peer-${prepared.id}`,
-    });
-    const embed = await service.embed('Studio', 'w1');
-    expect(embed.partition).toBe(`persist:peer-${host.id}`);
-    expect(embed.workspaceName).toBe('Fix login');
-    const url = new URL(embed.url);
-    expect(url.origin).toBe(base);
-    expect(url.searchParams.get('embedded')).toBe('1');
-    expect(JSON.parse(url.searchParams.get('open')!)).toEqual({
-      type: 'emjosh-open',
-      target: { kind: 'task', projectId: 'p1', taskId: 'w1' },
-    });
-    expect((await service.embed(host.id)).url).toBe(`${base}/?embedded=1`);
   });
 
   it('pairs with a code and reads the computer name', async () => {

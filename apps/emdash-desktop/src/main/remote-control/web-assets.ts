@@ -11,11 +11,6 @@
  */
 export const REMOTE_SHIM_JS = String.raw`(function () {
   window.__EMJOSH_REMOTE__ = { wirePath: '/wire' };
-  // Another Emjosh window shows this app in a webview (?embedded=1, remembered for reloads).
-  try {
-    if (/[?&]embedded=1/.test(location.search)) sessionStorage.setItem('emjosh-embedded', '1');
-    window.__EMJOSH_EMBEDDED__ = sessionStorage.getItem('emjosh-embedded') === '1';
-  } catch (e) {}
   window.electronAPI = {
     getPathForFile: function () { return ''; },
     requestWirePort: function () { return Promise.resolve(); },

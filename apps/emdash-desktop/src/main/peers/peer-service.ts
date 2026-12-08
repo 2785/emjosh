@@ -1,7 +1,6 @@
 import { hostname } from 'node:os';
 import type {
   PeerComputer,
-  PeerEmbed,
   PeerOverview,
   PeerWorkspaceSummary,
 } from '@core/features/peers/api/contract';
@@ -19,8 +18,8 @@ import type { PeerHost, PeerHostsStore } from './peer-hosts-store';
 
 export type PeerServiceDeps = {
   store: PeerHostsStore;
-  /** Signs a webview partition in to a computer's app; returns the partition's name. */
-  prepareEmbed(host: PeerHost & { token: string }): Promise<string>;
+  /** Brings the wire connections to the paired computers in line with the store. */
+  syncSources?(hosts: (PeerHost & { token: string })[]): void;
   /** Where files fetched from other computers land by default. */
   inbox: string;
 };
@@ -47,6 +46,15 @@ export class PeerService implements PeersOperations {
   async setComputerName(name: string): Promise<string> {
     await this.deps.store.setComputerName(name);
     return this.computerName();
+  }
+
+  /** Connects to every paired computer's wire (at startup, and after pairing or removing). */
+  async syncSources(): Promise<void> {
+    const hosts = await this.deps.store.list();
+    const withTokens = (
+      await Promise.all(hosts.map((host) => this.deps.store.get(host.id)))
+    ).filter((host): host is PeerHost & { token: string } => host !== null);
+    this.deps.syncSources?.(withTokens);
   }
 
   async list(): Promise<PeerComputer[]> {
@@ -93,40 +101,17 @@ export class PeerService implements PeersOperations {
       url,
       token: paired.token,
     });
+    await this.syncSources();
     return asComputer(host);
   }
 
   async remove(id: string): Promise<void> {
     await this.deps.store.remove(id);
+    await this.syncSources();
   }
 
   async rename(id: string, name: string): Promise<void> {
     await this.deps.store.rename(id, name.trim());
-  }
-
-  /** What a webview loads to show a computer's app, on one of its workspaces when asked. */
-  async embed(id: string, workspaceId?: string): Promise<PeerEmbed> {
-    const host = await this.resolve(id);
-    const partition = await this.deps.prepareEmbed(host);
-    const workspace = workspaceId
-      ? (await peerWorkspaces(host)).find((candidate) => candidate.id === workspaceId)
-      : undefined;
-    const query = new URLSearchParams({ embedded: '1' });
-    if (workspace) {
-      query.set(
-        'open',
-        JSON.stringify({
-          type: 'emjosh-open',
-          target: { kind: 'task', projectId: workspace.projectId, taskId: workspace.id },
-        })
-      );
-    }
-    return {
-      partition,
-      url: `${host.url}/?${query}`,
-      computer: asComputer(host),
-      ...(workspace && { workspaceName: workspace.name }),
-    };
   }
 
   /** Types a message into a workspace on another computer, from `fromWorkspace` here. */
