@@ -68,7 +68,7 @@ import { WorkspaceActivationManager, type WorkspaceDeactivationResult } from './
 import { BackgroundStepRunner } from './background-steps';
 import { readWorkspaceConfig, type WorkspaceConfigEntry } from './config-model';
 import { executeCreateWorktree } from './create-worktree';
-import { executeDeleteWorktree } from './delete-worktree';
+import { executeDeleteWorktree, isCreatedByRegistry } from './delete-worktree';
 import { createRegistryGitContext, type RegistryGitContext } from './git-context';
 import {
   canonicalizeWorkspacePath,
@@ -575,6 +575,16 @@ export class WorkspaceRegistryRuntime {
         worktreePath: current.path,
         deleteBranch: input.deleteBranch,
         branchHint: current.git?.branch ?? current.creation?.branch ?? null,
+        createdByRegistry: isCreatedByRegistry(current),
+        gitAdminName: current.gitAdminName,
+        otherWorkspacePaths: this.store
+          .list()
+          .flatMap((other) => (other.id === current.id ? [] : [other.path])),
+        otherRepositoryPaths: this.store
+          .list()
+          .flatMap((other) =>
+            other.kind === 'repository' && other.path !== repositoryPath ? [other.path] : []
+          ),
       });
       if (result.status === 'failed') {
         return err(
@@ -1387,6 +1397,9 @@ export class WorkspaceRegistryRuntime {
     await this.refreshConfig(succeeded.id, succeeded.path);
     this.store.update(succeeded);
     this.publish(succeeded);
+    // Registered in the turn the record is published: a delete that finds the record also
+    // finds the copy to cancel (the call after the verb returns joins this run).
+    this.backgroundSteps.ensureRunning(succeeded.id);
     return ok(this.toWire(succeeded));
   }
 
