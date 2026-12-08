@@ -73,6 +73,33 @@ const processor = unified()
   .use(remarkInlineMentions)
   .freeze();
 
+const IMAGE_FILE = /\.(png|jpe?g|gif|webp|svg|bmp)$/i;
+
+/** Images a paragraph links to or embeds among its text, to preview below it (once each). */
+function linkedImages(children: PhrasingContent[]): ImageBlock[] {
+  const found = new Map<string, string>();
+  const visit = (nodes: PhrasingContent[]) => {
+    for (const node of nodes) {
+      if (node.type === 'link' || node.type === 'image') {
+        const url = (node as Link | Image).url;
+        const path = url.split(/[?#]/)[0] ?? '';
+        if (IMAGE_FILE.test(path) && !found.has(url)) {
+          const label =
+            node.type === 'image'
+              ? ((node as Image).alt ?? '')
+              : ((node as Link).children
+                  .map((child) => (child.type === 'text' ? child.value : ''))
+                  .join('') ?? '');
+          found.set(url, label || path.split('/').pop() || url);
+        }
+      }
+      if ('children' in node) visit((node as Parent).children as PhrasingContent[]);
+    }
+  };
+  visit(children);
+  return [...found].map(([src, alt]) => ({ kind: 'image', id: '', src, alt }) as ImageBlock);
+}
+
 /** The image of a paragraph that holds nothing else (blank text aside), else null. */
 function onlyImage(children: PhrasingContent[]): Image | null {
   const content = children.filter((child) => !(child.type === 'text' && child.value.trim() === ''));
@@ -289,6 +316,11 @@ function blockToBlocks(
           depth,
         } satisfies ProseBlock);
       }
+      if (!inQuote) {
+        for (const image of linkedImages(parent.children as PhrasingContent[])) {
+          blocks.push({ ...image, id: nextId() });
+        }
+      }
       break;
     }
 
@@ -331,6 +363,9 @@ function blockToBlocks(
                 depth,
                 ...(marker ? { marker } : {}),
               } satisfies ProseBlock);
+            }
+            for (const image of linkedImages((itemChild as Parent).children as PhrasingContent[])) {
+              blocks.push({ ...image, id: nextId() });
             }
           } else {
             blocks.push(

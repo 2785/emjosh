@@ -3,6 +3,15 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.53 — unreleased
+
+- Images, SVGs and PDFs open. Previews read only the first 200 KB of a file, so almost any image or
+  PDF showed "Could not load" (locally and on a paired computer); they now read up to 32 MB.
+- Chat previews image files inline: a link or image in a message that points at a `.png`, `.jpg`,
+  `.gif`, `.webp`, `.svg` or `.bmp` file (a path in the workspace, a URL or a data URL) is shown
+  below its paragraph, and clicking the preview opens the viewer. On a paired computer the image
+  is read from that computer.
+
 ## 0.1.52 — unreleased
 
 - A paired computer's projects and workspaces now have their own section in the sidebar, under a

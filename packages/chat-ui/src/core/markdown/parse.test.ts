@@ -351,8 +351,39 @@ describe('image-only paragraphs', () => {
     expect(blocks).toMatchObject([{ kind: 'image', src: '/tmp/chart.png', alt: 'chart' }]);
   });
 
-  it('stays prose when text surrounds the image', () => {
+  it('keeps its text as prose and previews the image below when text surrounds it', () => {
     const blocks = parseMarkdownToBlocks('t', 'see ![chart](/tmp/chart.png) here', nullProvider);
-    expect(blocks.map((b) => b.kind)).toEqual(['prose']);
+    expect(blocks.map((b) => b.kind)).toEqual(['prose', 'image']);
+  });
+});
+
+describe('links to image files', () => {
+  it('keep their text and get a preview block below', () => {
+    const blocks = parseMarkdownToBlocks(
+      't',
+      'Saved to [playdough-icon.svg](playdough-icon.svg) (512×512).',
+      nullProvider
+    );
+    expect(blocks.map((b) => b.kind)).toEqual(['prose', 'image']);
+    expect(blocks[1]).toMatchObject({ src: 'playdough-icon.svg', alt: 'playdough-icon.svg' });
+  });
+
+  it('preview an inline image among text, and each image once', () => {
+    const blocks = parseMarkdownToBlocks(
+      't',
+      'see ![chart](/tmp/c.png) and [again](/tmp/c.png?x=1#y) and [other](docs/readme.md)',
+      nullProvider
+    );
+    expect(blocks.filter((b) => b.kind === 'image')).toMatchObject([
+      { src: '/tmp/c.png', alt: 'chart' },
+      { src: '/tmp/c.png?x=1#y', alt: 'again' },
+    ]);
+  });
+
+  it('are previewed from list items too, and ignored in quotes', () => {
+    const list = parseMarkdownToBlocks('t', '- made [a.png](a.png)', nullProvider);
+    expect(list.map((b) => b.kind)).toEqual(['prose', 'image']);
+    const quote = parseMarkdownToBlocks('t', '> [a.png](a.png)', nullProvider);
+    expect(quote.map((b) => b.kind)).toEqual(['prose']);
   });
 });
