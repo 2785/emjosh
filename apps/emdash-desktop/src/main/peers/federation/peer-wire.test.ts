@@ -1,7 +1,15 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { serve, type Controller, type LiveSource } from '@emdash/wire/rpc';
+import {
+  blobSourceFromBytes,
+  connect,
+  markDownloadFileOpen,
+  memoryTransportPair,
+  serve,
+  type Controller,
+  type LiveSource,
+} from '@emdash/wire/rpc';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTransferPolicy } from '../../remote-control/peer-files';
 import {
@@ -21,6 +29,7 @@ describe('another computer over its real wire socket', () => {
   let base: string;
   let token: string;
   const peerCalls: Array<{ path: string; input: unknown }> = [];
+  const uploaded: Array<{ name: string; bytes: Uint8Array }> = [];
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'peer-wire-'));
@@ -29,8 +38,21 @@ describe('another computer over its real wire socket', () => {
     writeFileSync(join(dir, 'icon.png'), 'png');
     const store = new RemoteControlStore(join(dir, 'remote-control.json'));
     const desktop: Controller = {
-      call: async (path, input) => {
+      call: async (path, input, meta) => {
         peerCalls.push({ path, input });
+        if (path === 'files.upload' && meta?.uploadFile) {
+          uploaded.push({ name: meta.uploadFile.name, bytes: await meta.uploadFile.bytes() });
+          return { success: true, data: { stored: meta.uploadFile.name } };
+        }
+        if (path === 'files.download') {
+          return {
+            success: true,
+            data: markDownloadFileOpen(
+              { name: 'a.txt', mimeType: 'text/plain' },
+              blobSourceFromBytes(new TextEncoder().encode('from the studio'))
+            ),
+          };
+        }
         return { echoed: input };
       },
       resolveLive: (topic) => live(topic),
@@ -93,6 +115,7 @@ describe('another computer over its real wire socket', () => {
     await server.close();
     rmSync(dir, { recursive: true, force: true });
     peerCalls.length = 0;
+    uploaded.length = 0;
   });
 
   it('reads its projects as projects on its host', async () => {
@@ -123,5 +146,52 @@ describe('another computer over its real wire socket', () => {
     expect(result).toEqual({
       echoed: { projectId: PROJECT, host: { type: 'remote', id: 'peer-abc' } },
     });
+  });
+
+  it('passes an upload to the computer and a download back', async () => {
+    const federated = federate(
+      { call: async () => 'local', resolveLive: () => null, acquireLive: () => null },
+      () => sources.list()
+    );
+    const { left, right } = memoryTransportPair();
+    const stopServing = serve(left, federated);
+    const connection = connect(right);
+    const host = { type: 'remote', id: 'peer-abc' };
+
+    const channel = 'upload-1';
+    const producer = connection.openBlobProducer(
+      channel,
+      blobSourceFromBytes(new TextEncoder().encode('from the macbook'))
+    );
+    const stored = await connection.call(
+      'files.upload',
+      { host },
+      { upload: { channel, meta: { name: 'note.txt', mimeType: 'text/plain', size: 16 } } }
+    );
+    producer.close();
+    expect(stored).toEqual({ success: true, data: { stored: 'note.txt' } });
+    expect(uploaded).toHaveLength(1);
+    expect(new TextDecoder().decode(uploaded[0]!.bytes)).toBe('from the macbook');
+
+    const opened = (await connection.call('files.download', { host })) as {
+      success: true;
+      data: { meta: { name: string }; channel: string };
+    };
+    expect(opened.data.meta.name).toBe('a.txt');
+    const consumer = connection.openBlobConsumer(opened.data.channel);
+    expect(new TextDecoder().decode(await consumer.bytes())).toBe('from the studio');
+
+    connection.dispose();
+    stopServing();
+  });
+
+  it('reads a download straight through the computer controller', async () => {
+    const result = (await sources.list()[0]!.controller.call('files.download', {})) as {
+      success: true;
+      data: { source: AsyncIterable<Uint8Array> };
+    };
+    const parts: Uint8Array[] = [];
+    for await (const chunk of result.data.source) parts.push(chunk);
+    expect(new TextDecoder().decode(Buffer.concat(parts))).toBe('from the studio');
   });
 });

@@ -577,3 +577,69 @@ describe('SidebarStore pagination', () => {
     expect(rows.at(-1)).toMatchObject({ kind: 'more', groupKey: 'initiative:other', remaining: 5 });
   });
 });
+
+describe('SidebarStore with a paired computer', () => {
+  function managerWithPeer(): SidebarProjectManager {
+    const manager = projectManagerWithTasks([
+      { id: 'mine', createdAt: '2026-01-01T00:00:00.000Z', taskIds: ['m1', 'm2'] },
+      { id: 'theirs', createdAt: '2026-01-02T00:00:00.000Z', taskIds: ['p1', 'p2'] },
+    ]);
+    const theirs = manager.projects.get('theirs') as unknown as { data: unknown };
+    theirs.data = { type: 'ssh', connectionId: 'peer-abc' };
+    // One of each computer's tasks is pinned there.
+    for (const [project, taskId] of [
+      ['mine', 'm1'],
+      ['theirs', 'p1'],
+    ] as const) {
+      const context = (
+        manager.projects.get(project) as unknown as {
+          context: {
+            context: {
+              get(token: unknown): { tasks: Map<string, { data: { isPinned: boolean } }> };
+            };
+          };
+        }
+      ).context.context;
+      context.get(taskManagerStoreToken).tasks.get(taskId)!.data.isPinned = true;
+    }
+    return manager;
+  }
+
+  const kinds = (store: SidebarStore) =>
+    store.sidebarRows.map((row) =>
+      row.kind === 'task'
+        ? row.taskId
+        : row.kind === 'project'
+          ? `project:${row.projectId}`
+          : row.kind === 'computer'
+            ? `computer:${row.host}`
+            : row.kind
+    );
+
+  it('lists a paired computer’s projects under its own header, apart from this computer’s', () => {
+    initiativesState.initiatives = [];
+    const store = new SidebarStore(managerWithPeer());
+    store.expandAllProjects();
+    expect(kinds(store)).toEqual([
+      'project:mine',
+      'm2',
+      'computer:peer-abc',
+      'project:theirs',
+      'p2',
+      'p1',
+    ]);
+  });
+
+  it('keeps paired computers’ pinned tasks out of this computer’s Pinned list', () => {
+    initiativesState.initiatives = [];
+    const store = new SidebarStore(managerWithPeer());
+    expect(store.pinnedSidebarEntries).toEqual([{ projectId: 'mine', taskId: 'm1' }]);
+  });
+
+  it('separates ungrouped task lists by computer too', () => {
+    initiativesState.initiatives = [];
+    const store = new SidebarStore(managerWithPeer());
+    store.setGroupBy('none');
+    expect(kinds(store)).toEqual(['m2', 'computer:peer-abc', 'p2', 'p1']);
+  });
+});

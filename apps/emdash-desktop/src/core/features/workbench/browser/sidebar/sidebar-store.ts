@@ -48,6 +48,8 @@ function isVisibleRegularTask(task: TaskStore): boolean {
 
 export type SidebarRow =
   | { kind: 'project'; projectId: string }
+  /** Heads the projects and tasks that live on a paired computer (`peer-<id>`). */
+  | { kind: 'computer'; host: string }
   /** Initiative header in the initiative grouping; `initiativeId: null` is "Other". */
   | { kind: 'initiative'; initiativeId: string | null; label: string; count: number }
   | { kind: 'task'; projectId: string; taskId: string }
@@ -64,6 +66,33 @@ export const SIDEBAR_GROUP_PAGE = 15;
 export const SIDEBAR_GROUP_STEP = 30;
 
 type TaskEntry = { projectId: string; task: TaskStore };
+
+/** The paired computer a project lives on (`peer-<id>`), or null for this computer's own. */
+export function peerHostOf(project: ProjectStore): string | null {
+  const data = project.data as { type?: string; connectionId?: string } | undefined;
+  return data?.type === 'ssh' && data.connectionId?.startsWith('peer-') ? data.connectionId : null;
+}
+
+/** Which projects a sidebar list covers: this computer's own, or one paired computer's. */
+type Scope = {
+  includes(project: ProjectStore): boolean;
+  /** Keeps the paginated groups of different scopes apart. */
+  key: string;
+  /** Shows pinned tasks in the list: only this computer's get a Pinned section of their own. */
+  withPinned: boolean;
+};
+
+const LOCAL_SCOPE: Scope = {
+  includes: (project) => peerHostOf(project) === null,
+  key: '',
+  withPinned: false,
+};
+
+const peerScope = (host: string): Scope => ({
+  includes: (project) => peerHostOf(project) === host,
+  key: `${host}:`,
+  withPinned: true,
+});
 
 export class SidebarStore {
   private _handle: MementoHandle<WorkbenchSidebarState> | undefined;
@@ -144,8 +173,13 @@ export class SidebarStore {
     this._handle = handle;
   }
 
+  /** This computer's own projects, in sidebar order (paired computers' are listed by `sidebarRows`). */
   get orderedProjects(): ProjectStore[] {
-    const all = Array.from(this.projectManager.projects.values());
+    return this.orderedProjectsIn(LOCAL_SCOPE);
+  }
+
+  private orderedProjectsIn(scope: Scope): ProjectStore[] {
+    const all = Array.from(this.projectManager.projects.values()).filter(scope.includes);
 
     return [...all].sort((a, b) => {
       const ai = this.projectOrder.indexOf(a.id);
@@ -157,11 +191,25 @@ export class SidebarStore {
     });
   }
 
+  /** This computer's rows, then a headed section for each paired computer with projects here. */
   get sidebarRows(): SidebarRow[] {
-    if (this.groupBy === 'none') return this.flatTaskRows();
-    if (this.groupBy === 'initiative') return this.initiativeRows();
+    const rows = this.rowsFor(LOCAL_SCOPE);
+    const hosts = new Set<string>();
+    for (const project of this.projectManager.projects.values()) {
+      const host = peerHostOf(project);
+      if (host) hosts.add(host);
+    }
+    for (const host of [...hosts].sort()) {
+      rows.push({ kind: 'computer', host }, ...this.rowsFor(peerScope(host)));
+    }
+    return rows;
+  }
+
+  private rowsFor(scope: Scope): SidebarRow[] {
+    if (this.groupBy === 'none') return this.flatTaskRows(scope);
+    if (this.groupBy === 'initiative') return this.initiativeRows(scope);
     const rows: SidebarRow[] = [];
-    for (const project of this.orderedProjects) {
+    for (const project of this.orderedProjectsIn(scope)) {
       const projectId = project.id;
       rows.push({ kind: 'project', projectId });
       const context = asAvailableProject(project);
@@ -175,8 +223,10 @@ export class SidebarStore {
           : this.sortTasksForSidebar(tasks);
         rows.push(
           ...this.paginate(
-            `project:${projectId}`,
-            ordered.filter((task) => !task.data.isPinned).map((task) => ({ projectId, task })),
+            `${scope.key}project:${projectId}`,
+            ordered
+              .filter((task) => scope.withPinned || !task.data.isPinned)
+              .map((task) => ({ projectId, task })),
             'project'
           )
         );
@@ -186,10 +236,10 @@ export class SidebarStore {
   }
 
   /** The ungrouped list split under initiative headers, then "Other" for the rest. */
-  private initiativeRows(): SidebarRow[] {
+  private initiativeRows(scope: Scope): SidebarRow[] {
     const { byId, initiatives } = getInitiativesStore();
     const grouped = new Map<string | null, TaskEntry[]>();
-    for (const entry of this.visibleUnpinnedTasks()) {
+    for (const entry of this.visibleUnpinnedTasks(scope)) {
       const initiativeId = registeredTaskData(entry.task)?.initiativeId;
       const key = initiativeId && byId.has(initiativeId) ? initiativeId : null;
       const group = grouped.get(key);
@@ -240,19 +290,19 @@ export class SidebarStore {
       );
     }
     const other = grouped.get(null) ?? [];
-    if (rows.length === 0) return this.paginate('all', other, 'none');
+    if (rows.length === 0) return this.paginate(`${scope.key}all`, other, 'none');
     if (other.length > 0) {
       rows.push(
         { kind: 'initiative', initiativeId: null, label: 'Other', count: other.length },
-        ...this.paginate('initiative:other', other, 'initiative')
+        ...this.paginate(`${scope.key}initiative:other`, other, 'initiative')
       );
     }
     return rows;
   }
 
   /** Every visible unpinned task across available projects, in one sorted list. */
-  private flatTaskRows(): SidebarRow[] {
-    return this.paginate('all', this.visibleUnpinnedTasks(), 'none');
+  private flatTaskRows(scope: Scope): SidebarRow[] {
+    return this.paginate(`${scope.key}all`, this.visibleUnpinnedTasks(scope), 'none');
   }
 
   /**
@@ -290,13 +340,16 @@ export class SidebarStore {
     this._revealedTaskIds.add(taskId);
   }
 
-  private visibleUnpinnedTasks(): { projectId: string; task: TaskStore }[] {
+  private visibleUnpinnedTasks(
+    scope: Scope = LOCAL_SCOPE
+  ): { projectId: string; task: TaskStore }[] {
     const pairs: { projectId: string; task: TaskStore }[] = [];
     for (const project of this.projectManager.projects.values()) {
+      if (!scope.includes(project)) continue;
       const context = asAvailableProject(project);
       if (!context) continue;
       for (const task of context.get(taskManagerStoreToken).tasks.values()) {
-        if (isVisibleRegularTask(task) && !task.data.isPinned) {
+        if (isVisibleRegularTask(task) && (scope.withPinned || !task.data.isPinned)) {
           pairs.push({ projectId: project.id, task });
         }
       }
@@ -311,10 +364,11 @@ export class SidebarStore {
       .map(({ projectId, taskId }) => ({ projectId, taskId }));
   }
 
-  /** Flat list of pinned tasks from available Project contexts, in project-tree sort order. */
+  /** This computer's pinned tasks from available Project contexts, in project-tree sort order. */
   get pinnedSidebarEntries(): { projectId: string; taskId: string }[] {
     const pairs: { projectId: string; task: TaskStore }[] = [];
     for (const project of this.projectManager.projects.values()) {
+      if (!LOCAL_SCOPE.includes(project)) continue;
       const context = asAvailableProject(project);
       if (!context) continue;
       const projectId = project.id;
@@ -355,7 +409,7 @@ export class SidebarStore {
   expandAllProjects(): void {
     this.updateState((current) => ({
       ...current,
-      expandedProjectIds: this.orderedProjects.map((project) => project.id),
+      expandedProjectIds: [...this.projectManager.projects.values()].map((project) => project.id),
     }));
   }
 
