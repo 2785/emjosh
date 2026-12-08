@@ -27,6 +27,8 @@ export interface TuiAgentsRuntimeDeps {
   log?: LiveLogSourceOptions;
   clock?: Clock;
   platform?: NodeJS.Platform;
+  /** Overrides the file check used to find a Windows `.cmd`/`.bat` agent launcher. */
+  fileExists?: (path: string) => boolean;
   lifecycle?: {
     session?: IdlePolicyConfig;
     sweepIntervalMs?: number;
