@@ -78,7 +78,7 @@ describe('PersonalReloadService', () => {
     const { service, deps } = makeService({ readText });
     await service.refresh();
 
-    service.reload();
+    await service.reload();
 
     expect(deps.spawnDetached).toHaveBeenCalledWith([
       '4242',
@@ -92,10 +92,30 @@ describe('PersonalReloadService', () => {
     );
   });
 
-  it('relaunches without a swap when nothing is staged', () => {
+  it('uses a build staged since the last poll (as after "Check for Updates…")', async () => {
+    const readText = vi.fn(async (): Promise<string> => {
+      throw new Error('ENOENT');
+    });
+    const { service, deps } = makeService({ readText });
+    await service.refresh();
+    expect(service.getState().staged).toBeNull();
+
+    // The check finishes staging a build; the poll has not seen it yet.
+    readText.mockResolvedValue('{"builtAt":"2026-11-05T00:00:00Z","version":"0.1.56"}');
+    await service.reload();
+
+    expect(deps.spawnDetached).toHaveBeenCalledWith([
+      '4242',
+      '/Applications/Emjosh.app',
+      '/stage/Emjosh.app',
+      '120',
+    ]);
+  });
+
+  it('relaunches without a swap when nothing is staged', async () => {
     const { service, deps } = makeService({});
 
-    service.reload();
+    await service.reload();
 
     expect(deps.spawnDetached).toHaveBeenCalledWith([
       '4242',
@@ -106,10 +126,10 @@ describe('PersonalReloadService', () => {
     expect(deps.quit).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses to reload outside personal builds', () => {
+  it('refuses to reload outside personal builds', async () => {
     const { service, deps } = makeService({ enabled: false });
 
-    expect(() => service.reload()).toThrow();
+    await expect(service.reload()).rejects.toThrow();
     expect(deps.spawnDetached).not.toHaveBeenCalled();
     expect(deps.quit).not.toHaveBeenCalled();
   });

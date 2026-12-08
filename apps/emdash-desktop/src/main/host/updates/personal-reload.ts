@@ -186,9 +186,14 @@ export class PersonalReloadService {
     return { enabled: this.deps.enabled, staged: this.staged };
   }
 
-  /** Quits through the normal shutdown flow, then reopens the app, on the staged build if any. */
-  reload(): void {
+  /**
+   * Quits through the normal shutdown flow, then reopens the app, on the staged build if any.
+   * Looks at the stage first: a build staged since the last poll (such as one "Check for
+   * Updates…" just downloaded) is otherwise missed and the old app reopens.
+   */
+  async reload(): Promise<void> {
     if (!this.deps.enabled) throw new Error('Reload is only available in personal builds');
+    await this.refresh();
     const stagedApp = this.staged ? join(this.deps.stageDir, this.deps.artifactName) : '';
     this.deps.spawnDetached([
       String(this.deps.pid),

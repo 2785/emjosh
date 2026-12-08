@@ -46,6 +46,15 @@ describe('runPersonalUpdateCheck', () => {
     expect(deps.reload).toHaveBeenCalledTimes(1);
   });
 
+  it('reports a reload that fails instead of leaving the click unanswered', async () => {
+    const deps = setup({ status: 'staged', version: '0.1.2' }, 0);
+    deps.reload.mockRejectedValue(new Error('launchctl failed'));
+    await runPersonalUpdateCheck(deps);
+    expect(deps.showMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ message: "Couldn't reload", detail: 'launchctl failed' })
+    );
+  });
+
   it('leaves an already downloaded release for later when asked', async () => {
     const deps = setup({ status: 'already-staged', version: '0.1.2' }, 1);
     await runPersonalUpdateCheck(deps);

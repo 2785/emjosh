@@ -10,7 +10,7 @@ export type UpdateOperations = {
   getState(): DesktopUpdateState;
   fetchReleaseNotes(): Promise<string | null>;
   getPersonalBuild(): PersonalBuildState;
-  reloadPersonalBuild(): void;
+  reloadPersonalBuild(): void | Promise<void>;
   checkPersonalUpdates(): Promise<void>;
   formatError(error: unknown): string;
 };
@@ -69,7 +69,7 @@ export function createUpdatesWireController(updateOperations: UpdateOperations):
     },
     reloadPersonalBuild: async () => {
       try {
-        updateOperations.reloadPersonalBuild();
+        await updateOperations.reloadPersonalBuild();
         return { success: true as const };
       } catch (error) {
         return { success: false as const, error: updateOperations.formatError(error) };
