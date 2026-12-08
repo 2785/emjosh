@@ -9,9 +9,12 @@ import { hostSettingsSchemaContribution } from '../contributions/settings';
 export const hostSettingsContribution = defineSettingsContribution<'remoteMachine', HostSettings>({
   ...hostSettingsSchemaContribution,
   defaults: () => ({
-    // Emdash publishes the workspace server; Emjosh doesn't yet, so it has no default.
+    // Emjosh serves its own builds from the `workspace-server-dist` branch (see
+    // apps/workspace-server/scripts/publish-branch.sh); Emdash serves its own.
     installBaseUrl:
       process.env['EMDASH_WORKSPACE_SERVER_ARTIFACTS_URL'] ??
-      (IS_PERSONAL ? '' : 'https://releases.emdash.sh/workspace-server'),
+      (IS_PERSONAL
+        ? 'https://raw.githubusercontent.com/2785/emjosh/workspace-server-dist/workspace-server'
+        : 'https://releases.emdash.sh/workspace-server'),
   }),
 });

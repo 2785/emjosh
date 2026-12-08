@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { app, safeStorage } from 'electron';
 import { PeerHostsStore, type TokenVault } from '@main/peers/peer-hosts-store';
 import { PeerService } from '@main/peers/peer-service';
-import { openPeerWindow } from './peer-window';
 
 /** Seals tokens with the OS keychain; without one they are kept as plain text in a 0600 file. */
 const vault: TokenVault = {
@@ -30,12 +29,6 @@ export function getPeerService(): PeerService {
   service ??= new PeerService({
     store: getPeerHostsStore(),
     inbox: join(homedir(), 'Emjosh Transfers'),
-    openWindow: async (host, workspaceId) => {
-      if (!workspaceId) return openPeerWindow(host);
-      const workspaces = await service!.workspaces(host.id);
-      const workspace = workspaces.find((candidate) => candidate.id === workspaceId);
-      return openPeerWindow(host, workspace && { projectId: workspace.projectId, workspaceId });
-    },
   });
   return service;
 }

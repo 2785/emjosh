@@ -10,7 +10,6 @@ export type PeersOperations = {
   pair(input: { url: string; code: string; name?: string }): Promise<PeerComputer>;
   remove(id: string): Promise<void>;
   rename(id: string, name: string): Promise<void>;
-  open(id: string, workspaceId?: string): Promise<void>;
 };
 
 export function createPeersWireController(operations: PeersOperations): Controller {
@@ -22,6 +21,5 @@ export function createPeersWireController(operations: PeersOperations): Controll
     pair: (input) => operations.pair(input),
     remove: ({ id }) => operations.remove(id),
     rename: ({ id, name }) => operations.rename(id, name),
-    open: ({ id, workspaceId }) => operations.open(id, workspaceId),
   });
 }

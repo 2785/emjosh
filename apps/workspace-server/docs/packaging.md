@@ -216,3 +216,12 @@ without a global language-server or Node installation. Include TypeScript's
 standard-library declarations and Pyright's type stubs as runtime data. Project
 Python/Rust/Go toolchains remain host-owned. Keep server versions in sync with
 desktop and Core production dependencies.
+
+## Emjosh hosting
+
+Emjosh doesn't use R2. After `pnpm run package --target darwin-arm64 --verify`, run
+`scripts/publish-branch.sh`: it lays the artifacts out as above and force-pushes them as one commit
+to the `workspace-server-dist` branch, served from
+`https://raw.githubusercontent.com/2785/emjosh/workspace-server-dist/workspace-server` (the personal
+build's default install base URL). Bump `version` in `package.json` before publishing changed
+contents.

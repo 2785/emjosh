@@ -1,7 +1,6 @@
 import { Button, DropdownMenu, MicroLabel, Tooltip } from '@emdash/ui/react/primitives';
 import { FolderPlus, ListFilter } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
-import { usePeerOverview } from '@core/features/peers/api/browser/peer-overview-store';
 import { getSidebarStore } from '@core/features/workbench/contributions/browser/app-stores';
 import { useOpenModal } from '@core/manifests/browser/modal-api';
 import { BoundShortcut } from '@core/primitives/keybindings/browser/shortcut';
@@ -9,14 +8,11 @@ import { NewTaskButton } from './new-task-button';
 
 export const ProjectsGroupLabel = observer(function ProjectsGroupLabel() {
   const openAddProjectModal = useOpenModal('addProjectModal');
-  const { computerName, computers } = usePeerOverview();
 
   return (
     <div className="flex h-[40px] items-center justify-between pr-2.5 pl-5">
       <MicroLabel className="font-medium text-foreground-tertiary-passive">
         {getSidebarStore().groupBy === 'project' ? 'Projects' : 'Tasks'}
-        {/* With other computers paired, say whose these are. */}
-        {computers.length > 0 && computerName && ` · this computer (${computerName})`}
       </MicroLabel>
       <div className="flex items-center gap-1">
         {/* Without project rows there is no per-project "+", so offer one here. */}

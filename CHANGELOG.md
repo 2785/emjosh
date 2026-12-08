@@ -3,6 +3,15 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.50 — 2026-12-08
+
+- Remote machines work in Emjosh. Settings → Machines (add a machine by SSH, e.g. over Tailscale)
+  installs a workspace server on it from Emjosh's own builds, and its projects, chats, terminals and
+  files then run natively in this window as their own group, not in a second window. The builds are
+  served from the `workspace-server-dist` branch (`apps/workspace-server/scripts/publish-branch.sh`
+  publishes them; currently macOS Apple silicon). The nested window onto another computer's app and
+  its sidebar box are gone; pairing under Other computers stays for agent messages and file copies.
+
 ## 0.1.49 — 2026-12-08
 
 - Other computers. Pair this Emjosh with another one over Tailscale (Settings → General → Other
