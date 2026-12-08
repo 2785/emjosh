@@ -41,10 +41,19 @@ export async function watchFileContent(
   };
 }
 
+/**
+ * How much of a file the previews read. Reads default to 200 KB, which cuts off most images and
+ * PDFs and makes them look unloadable.
+ */
+export const MAX_PREVIEW_BYTES = 32 * 1024 * 1024;
+
 /** Reads an image file's bytes and returns them as a data URL for previews. */
 export async function readImageFile(ref: HostFileRef) {
   const client = await getFilesClient();
-  const result = await client.fs.readBytes({ uri: encodeResourceUri(ref) });
+  const result = await client.fs.readBytes({
+    uri: encodeResourceUri(ref),
+    options: { maxBytes: MAX_PREVIEW_BYTES },
+  });
   if (!result.success) return result;
   const bytes = await result.data.bytes();
   const buffer = new ArrayBuffer(bytes.byteLength);
@@ -64,7 +73,10 @@ export async function readImageFile(ref: HostFileRef) {
 /** Reads a file's bytes as a Blob of the given type, for viewers that need an object URL (PDF). */
 export async function readFileBlob(ref: HostFileRef, type: string) {
   const client = await getFilesClient();
-  const result = await client.fs.readBytes({ uri: encodeResourceUri(ref) });
+  const result = await client.fs.readBytes({
+    uri: encodeResourceUri(ref),
+    options: { maxBytes: MAX_PREVIEW_BYTES },
+  });
   if (!result.success) return result;
   const bytes = await result.data.bytes();
   const buffer = new ArrayBuffer(bytes.byteLength);
