@@ -3,6 +3,16 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.54 — unreleased
+
+- A paired computer's workspace that is open there no longer goes missing here or holds up the
+  task list. Its "workspace is open" marker made this window try to open that workspace the moment
+  the list loaded, which could stall every later update of the project's tasks, so the list looked
+  out of date and that workspace never appeared. The marker is no longer passed on; opening the
+  task from the sidebar provisions it as usual.
+- Requests to a paired computer that fail are written to the log (`Paired computer request
+  failed`, with the computer, the call and the error).
+
 ## 0.1.53 — unreleased
 
 - Images, SVGs and PDFs open. Previews read only the first 200 KB of a file, so almost any image or

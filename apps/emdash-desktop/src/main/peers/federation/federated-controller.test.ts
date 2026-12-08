@@ -55,9 +55,7 @@ describe('rewriting between a peer and this app', () => {
       connectionId: HOST,
       path: '/Users/studio/emdash',
     });
-    expect(seen['task']).toEqual({
-      activeWorkspace: { workspaceId: 'w', path: '/Users/studio/wt', sshConnectionId: HOST },
-    });
+    expect(seen['task']).toEqual({});
     expect(seen['params']).toEqual({ type: 'ssh', connectionId: HOST });
 
     const original = {
@@ -65,10 +63,9 @@ describe('rewriting between a peer and this app', () => {
       serialized: 'local:local',
       uri: 'emdash-file://v2/local/local/root/Users/studio/a.ts',
       project: peerProject,
-      task: { activeWorkspace: { workspaceId: 'w', path: '/Users/studio/wt' } },
       params: { type: 'local' },
     };
-    expect(toPeer(seen, HOST)).toEqual(original);
+    expect(toPeer(seen, HOST)).toEqual({ ...original, task: {} });
   });
 
   it('leaves this computer’s own local things alone', () => {
@@ -152,9 +149,8 @@ describe('federated controller', () => {
     const live = federated.resolveLive(topic)!;
     const snapshot = await live.snapshot();
     expect(topics).toEqual(['hosts.availability.state|{"host":{"id":"local","type":"local"}}']);
-    expect(snapshot.data).toEqual({
-      tasks: [{ activeWorkspace: { workspaceId: 'w', path: '/p', sshConnectionId: HOST } }],
-    });
+    // The peer's open workspace for a task is not passed on: it would make this window open it.
+    expect(snapshot.data).toEqual({ tasks: [{}] });
 
     const updates: LiveUpdate[] = [];
     await live.subscribe((update) => updates.push(update));
@@ -163,7 +159,15 @@ describe('federated controller', () => {
       baseSequence: 1,
       sequence: 2,
       timestamp: 2,
-      delta: [{ op: 'replace', path: ['x'], value: 'local:local' }],
+      delta: [
+        { op: 'replace', path: ['x'], value: 'local:local' },
+        {
+          op: 'add',
+          path: ['tasks', 0, 'activeWorkspace'],
+          value: { workspaceId: 'w', path: '/p' },
+        },
+        { op: 'remove', path: ['tasks', 0, 'activeWorkspace', 'path'] },
+      ],
     });
     expect(updates[0]?.delta).toEqual([{ op: 'replace', path: ['x'], value: `remote:${HOST}` }]);
   });

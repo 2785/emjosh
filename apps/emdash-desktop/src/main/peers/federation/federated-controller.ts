@@ -8,7 +8,7 @@ import {
   type WireFileMeta,
 } from '@emdash/wire/rpc';
 import type { CallMeta, Controller } from '@emdash/wire/rpc';
-import { fromPeer, idsIn, toPeer, uuidsInText } from './rewrite';
+import { deltaFromPeer, fromPeer, idsIn, toPeer, uuidsInText } from './rewrite';
 
 /** Another computer, as a wire controller, under the host name this app gives it. */
 export type PeerSource = { host: string; controller: Controller };
@@ -44,8 +44,19 @@ export function createPeerOwnership(): PeerOwnership {
 export function federate(
   local: Controller,
   peers: () => readonly PeerSource[],
-  ownership: PeerOwnership = createPeerOwnership()
+  ownership: PeerOwnership = createPeerOwnership(),
+  log: { warn(message: string, data?: unknown): void } = { warn() {} }
 ): Controller {
+  /** Runs a request to a peer, noting in the log (once per failure) that it did not work. */
+  const logged = async <T>(host: string, what: string, run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      log.warn('Paired computer request failed', { host, what, error });
+      throw error;
+    }
+  };
+
   const { owned, learn } = ownership;
 
   const peerFor = (text: string): PeerSource | undefined => {
@@ -81,15 +92,19 @@ export function federate(
     };
     return {
       async snapshot() {
-        const snapshot = await open().snapshot();
+        const snapshot = await logged(source.host, `snapshot ${upstream}`, async () =>
+          open().snapshot()
+        );
         learn(source.host, snapshot.data);
         return { ...snapshot, data: fromPeer(snapshot.data, source.host) } as LiveSnapshot<unknown>;
       },
       subscribe(cb, options) {
-        return open().subscribe((update: LiveUpdate) => {
-          learn(source.host, update.delta);
-          cb({ ...update, delta: fromPeer(update.delta, source.host) });
-        }, options);
+        return logged(source.host, `subscribe ${upstream}`, async () =>
+          open().subscribe((update: LiveUpdate) => {
+            learn(source.host, update.delta);
+            cb({ ...update, delta: deltaFromPeer(update.delta, source.host) });
+          }, options)
+        );
       },
     };
   }
@@ -98,7 +113,9 @@ export function federate(
     async call(path: string, input: unknown, meta?: CallMeta) {
       const source = peerFor(`${path}\n${searchable(input)}`);
       if (!source) return local.call(path, input, meta);
-      const output = await source.controller.call(path, toPeer(input, source.host), meta);
+      const output = await logged(source.host, path, () =>
+        source.controller.call(path, toPeer(input, source.host), meta)
+      );
       if (isDownloadFileOpenResult(output)) {
         // A download's bytes stream on; only its description is translated.
         return {
