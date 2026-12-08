@@ -8,7 +8,6 @@ import {
 import type { WorkspaceChromeStore } from '@core/features/projects/api/browser/stores/workspace-chrome-store';
 import { workspaceChromeStoreToken } from '@core/features/projects/contributions/project-stores';
 import { workbenchPanelLayoutsMemento } from '@core/features/workbench/contributions/mementos';
-import { isEmbeddedInHost } from '@core/primitives/layouts/api';
 import { createLayoutStorage } from '@core/primitives/mementos/browser';
 import { useSubjectSpace } from '@core/primitives/mementos/react';
 import { getNavigation } from '@core/primitives/navigation/browser/navigation-selectors';
@@ -97,7 +96,7 @@ export const WorkspaceLayoutContextProvider = observer(function WorkspaceLayoutC
 
   const state = chrome ? chrome.state : undefined;
   const value: WorkspaceLayoutContextValue = {
-    isLeftOpen: isEmbeddedInHost() ? false : state ? state.leftSidebarOpen : fallbackLeftOpen,
+    isLeftOpen: state ? state.leftSidebarOpen : fallbackLeftOpen,
     isZenActive: state?.zen.active ?? false,
     toggleLeftSidebar: () => {
       if (chrome) chrome.commands.toggleLeftSidebar();

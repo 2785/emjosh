@@ -13,6 +13,7 @@ import {
 import { observer } from 'mobx-react-lite';
 import React, { useCallback, useEffect } from 'react';
 import { ConnectionStatusDot } from '@core/features/machines/contributions/browser/connection-status-dot';
+import { PeerBadge } from '@core/features/peers/contributions/browser/peer-badge';
 import {
   isUnregisteredProject,
   type ProjectCreationStage,
@@ -173,6 +174,7 @@ export const SidebarProjectItem = observer(function SidebarProjectItem({
               {isSshProject ? (
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="truncate">{project.name}</span>
+                  <PeerBadge connectionId={sshConnectionId} />
                   <ConnectionStatusDot state={displayedSshConnectionState} />
                 </span>
               ) : (

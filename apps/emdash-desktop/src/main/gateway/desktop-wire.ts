@@ -12,9 +12,12 @@ import { ipcMain, MessageChannelMain } from 'electron';
 import { DESKTOP_WIRE_CHANNEL } from '@core/manifests/shared/wire-channels';
 import type { ControllersBundle } from '@main/bootstrap/boot/phases/controllers';
 import { appScope } from '@main/bootstrap/core/app-scope';
+import { federateDesktopWire } from '@main/host/peers';
 
 const scope = appScope.child('desktop-wire');
-const routingController = createLazyRoutingController();
+const localController = createLazyRoutingController();
+// The window sees this computer and the paired ones; the remote control socket only this one.
+const routingController = federateDesktopWire(localController);
 let installed = false;
 let registeredControllers: Record<string, Controller> | undefined;
 let resolveControllers: ((controllers: Record<string, Controller>) => void) | undefined;
@@ -54,7 +57,7 @@ export function registerDesktopWireControllers(bundle: ControllersBundle): void 
  * routed exactly like the window's port.
  */
 export function serveDesktopWire(transport: WireTransport): Unsubscribe {
-  return serve(transport, routingController);
+  return serve(transport, localController);
 }
 
 function createMessageChannel() {
