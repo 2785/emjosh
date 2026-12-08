@@ -2,6 +2,7 @@ import { Button, Popover, SearchInput, Tooltip } from '@emdash/ui/react/primitiv
 import { FolderClosed, FolderInput, Plus } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
 import { useState } from 'react';
+import { PeerBadge } from '@core/features/peers/contributions/browser/peer-badge';
 import { isUnregisteredProject } from '@core/features/projects/api/browser/stores/project';
 import { taskHostActionAvailability } from '@core/features/tasks/api/browser/task-state/task-selectors';
 import { getSidebarStore } from '@core/features/workbench/contributions/browser/app-stores';
@@ -12,7 +13,7 @@ import { cn } from '@core/primitives/styling/browser/cn';
 function creatableProjects(query: string) {
   const needle = query.trim().toLowerCase();
   return getSidebarStore()
-    .orderedProjects.filter(
+    .allOrderedProjects.filter(
       (project) =>
         !isUnregisteredProject(project) &&
         taskHostActionAvailability(project.id).kind === 'enabled' &&
@@ -22,6 +23,7 @@ function creatableProjects(query: string) {
       id: project.id,
       name: project.name ?? 'project',
       remote: project.data?.type === 'ssh',
+      connectionId: project.data?.type === 'ssh' ? project.data.connectionId : null,
     }));
 }
 
@@ -108,6 +110,7 @@ export const NewTaskButton = observer(function NewTaskButton() {
               >
                 <Icon className="size-4 shrink-0 text-foreground-muted" />
                 <span className="truncate">{project.name}</span>
+                <PeerBadge connectionId={project.connectionId} />
               </button>
             );
           })}

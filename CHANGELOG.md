@@ -9,6 +9,8 @@ Upstream Emdash changes are not listed.
   header in that computer's colour with its name, in every grouping (by project, by initiative, or
   one flat list). Its pinned workspaces stay in its section instead of this computer's Pinned list,
   and the project list is labelled as this computer's.
+- The new-task picker offers a paired computer's projects too (with its name on them), so a
+  workspace can be started on the other computer from this window.
 - Attachments and other file uploads work on a paired computer's workspaces, and file downloads
   (images, previews) stream back, instead of failing with "not supported".
 

@@ -178,6 +178,19 @@ export class SidebarStore {
     return this.orderedProjectsIn(LOCAL_SCOPE);
   }
 
+  /** Every project a task can be created in: this computer's, then each paired computer's. */
+  get allOrderedProjects(): ProjectStore[] {
+    const hosts = new Set<string>();
+    for (const project of this.projectManager.projects.values()) {
+      const host = peerHostOf(project);
+      if (host) hosts.add(host);
+    }
+    return [
+      ...this.orderedProjectsIn(LOCAL_SCOPE),
+      ...[...hosts].sort().flatMap((host) => this.orderedProjectsIn(peerScope(host))),
+    ];
+  }
+
   private orderedProjectsIn(scope: Scope): ProjectStore[] {
     const all = Array.from(this.projectManager.projects.values()).filter(scope.includes);
 
