@@ -387,6 +387,9 @@ export function evolve(
     }
 
     case 'PermissionRequested':
+      // The turn is being cancelled: the request can never be answered, and the agent would wait
+      // on it forever. The caller answers it as cancelled.
+      if (s.phase.kind === 'cancelling') return { state: s, effects: [] };
       return {
         state: { ...s, pendingPermissions: [...s.pendingPermissions, ev.request] },
         effects: [{ type: 'permissionRequest', request: ev.request }],

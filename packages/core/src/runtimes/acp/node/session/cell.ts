@@ -535,6 +535,9 @@ export class SessionCell {
       request: params,
     });
     this.applyEvent({ type: 'PermissionRequested', request });
+    if (!this.machine.pendingPermissions.some((p) => p.requestId === requestId)) {
+      return Promise.resolve({ outcome: { outcome: 'cancelled' } });
+    }
     return this.permissions.request(request);
   }
 

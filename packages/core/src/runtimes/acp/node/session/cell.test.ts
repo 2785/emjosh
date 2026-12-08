@@ -687,6 +687,29 @@ describe('SessionCell permissions', () => {
     });
     expect(cell.sessionState.pendingPermissions).toHaveLength(0);
   });
+  it('answers a permission request that arrives after Stop as cancelled', async () => {
+    const { cell, agent } = makeCell();
+    let finish!: (value: { stopReason: 'cancelled' }) => void;
+    agent.prompt = vi.fn().mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    const turn = cell.prompt({ text: 'work' });
+    await vi.waitFor(() => expect(agent.prompt).toHaveBeenCalled());
+    await cell.cancel();
+
+    const permission = cell.requestPermission({
+      sessionId: 'session-1',
+      toolCall: { toolCallId: 'tool-3', title: 'Run a command', kind: 'execute' },
+      options: [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' as PermissionOptionKind }],
+    });
+    await expect(permission).resolves.toEqual({ outcome: { outcome: 'cancelled' } });
+    expect(cell.sessionState.pendingPermissions).toHaveLength(0);
+
+    finish({ stopReason: 'cancelled' });
+    await turn;
+  });
   it('drains pending permissions on dispose', async () => {
     const { cell } = makeCell();
     const permission = cell.requestPermission({
