@@ -3,6 +3,12 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.57 — unreleased
+
+- Agents are told that the chat shows images: saving one as a file and linking or embedding it in a
+  message (`![alt](file.png)`) shows it inline, for `.png`, `.jpg`, `.gif`, `.webp`, `.svg` and
+  `.bmp`. Before, nothing told them, so they described images or pasted SVG source.
+
 ## 0.1.56 — unreleased
 
 - "Check for Updates…" → "Reload Now" now loads the new version. Reload only knew about a staged
