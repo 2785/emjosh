@@ -718,7 +718,7 @@ describe('SidebarStore expanded view', () => {
     const { initiatives, standalone } = setup().columnRows;
     expect(initiatives[0]).toMatchObject({ kind: 'initiative', initiativeId: 'i-big', count: 8 });
     expect(ids(initiatives).every((id) => id!.startsWith('m') || id === 'lead')).toBe(true);
-    expect(ids(standalone).sort()).toEqual(['s1', 's2']);
+    expect(ids(standalone).sort((a, b) => a!.localeCompare(b!))).toEqual(['s1', 's2']);
   });
 
   it('shows an initiative’s lead and first members, then "Show more" for the rest', () => {
