@@ -8,3 +8,4 @@ export const homeViewDef = defineView({
   layout: workbenchLayout,
   telemetryEvent: 'home_viewed',
 });
+

@@ -63,6 +63,8 @@ import { seedRendererNavigationHost } from '@renderer/lib/runtime/seed-navigatio
 import { initRendererPerfVitals } from '@renderer/utils/perf-vitals';
 import { initNotificationDeliveryListener } from '@root/src/core/services/notifications/browser';
 import { App } from './App';
+import { OverviewWindowApp } from './app/overview-window';
+import { IS_OVERVIEW_WINDOW } from './lib/runtime/window-mode';
 import { wireNavigationTelemetry } from './lib/stores/navigation-telemetry';
 
 const bootstrapStartedAt = performance.now();
@@ -153,12 +155,16 @@ async function bootstrap() {
   // the stores are observable, so the last-active view snaps in when ready.
   const navigationRestored = appSpace.ready.then(() => {
     bootMark('memento-handles-ready');
+    // The overview window has no navigation of its own to restore or save.
+    if (IS_OVERVIEW_WINDOW) return;
     getNavigation().attachMemento(historyHandle, legacyNavigationHandle);
     getSidebarStore().attachMemento(sidebarHandle);
     wireNavigationTelemetry(getNavigation());
   });
   const sidebarInitialized = Promise.all([navigationRestored, projectsLoaded]).then(() => {
-    if (!sidebarHandle.hasStoredValue) getSidebarStore().expandAllProjects();
+    if (!IS_OVERVIEW_WINDOW && !sidebarHandle.hasStoredValue) {
+      getSidebarStore().expandAllProjects();
+    }
   });
 
   // The gate below awaits only desktop context for the Project required by the restored view.
@@ -185,7 +191,7 @@ async function bootstrap() {
     <ErrorBoundary>
       <MementoClientProvider client={mementoClient}>
         <SubjectProvider subject={appSubject({})}>
-          <App />
+          {IS_OVERVIEW_WINDOW ? <OverviewWindowApp /> : <App />}
         </SubjectProvider>
       </MementoClientProvider>
     </ErrorBoundary>

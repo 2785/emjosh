@@ -1,9 +1,10 @@
 import { Button, DropdownMenu, MicroLabel, Tooltip } from '@emdash/ui/react/primitives';
-import { FolderPlus, ListFilter } from 'lucide-react';
+import { FolderPlus, LayoutDashboard, ListFilter } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
 import { usePeerOverview } from '@core/features/peers/api/browser/peer-overview-store';
 import { getSidebarStore } from '@core/features/workbench/contributions/browser/app-stores';
 import { useOpenModal } from '@core/manifests/browser/modal-api';
+import { getHostClient } from '@core/primitives/desktop-host/browser/host-client';
 import { BoundShortcut } from '@core/primitives/keybindings/browser/shortcut';
 import { NewTaskButton } from './new-task-button';
 
@@ -19,6 +20,25 @@ export const ProjectsGroupLabel = observer(function ProjectsGroupLabel() {
         {computers.length > 0 && computerName && ` · this computer (${computerName})`}
       </MicroLabel>
       <div className="flex items-center gap-1">
+        <Tooltip.Root>
+          <Tooltip.Trigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                icon
+                onClick={() => void getHostClient().then((client) => client.openOverviewWindow())}
+                aria-label="Overview"
+              >
+                <LayoutDashboard />
+              </Button>
+            }
+          />
+          <Tooltip.Content>
+            Overview window: what needs you, initiatives, workspaces
+          </Tooltip.Content>
+        </Tooltip.Root>
         {/* Without project rows there is no per-project "+", so offer one here. */}
         {getSidebarStore().groupBy !== 'project' && <NewTaskButton />}
         <DropdownMenu.Root>
