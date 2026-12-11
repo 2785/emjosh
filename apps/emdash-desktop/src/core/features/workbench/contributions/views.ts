@@ -8,3 +8,10 @@ export const homeViewDef = defineView({
   layout: workbenchLayout,
   telemetryEvent: 'home_viewed',
 });
+
+/** Every workspace at a glance: what needs you, the initiatives, and the standalone ones. */
+export const overviewViewDef = defineView({
+  id: 'overview',
+  params: z.object({}),
+  layout: workbenchLayout,
+});

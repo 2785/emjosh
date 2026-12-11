@@ -3,11 +3,12 @@ import { confirmActionModal } from '../browser/confirm-action-dialog';
 import { confirmExternalLinkModal } from '../browser/external-link-choice-dialog';
 import { feedbackModal } from '../browser/feedback-modal/feedback-modal';
 import { homeViewRuntime } from '../browser/home-view';
+import { overviewViewRuntime } from '../browser/overview/overview-view';
 import { quitUnsavedChangesModal } from '../browser/quit-unsaved-changes-dialog';
 import { unsavedChangesModal } from '../browser/unsaved-changes-dialog';
 
 export const workbenchBrowserContributions = {
-  views: [homeViewRuntime],
+  views: [homeViewRuntime, overviewViewRuntime],
   modalDefs: [
     commandPaletteModal,
     confirmActionModal,

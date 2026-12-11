@@ -3,6 +3,16 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.58 — unreleased
+
+- An Overview screen (the dashboard button beside the sidebar's sort menu) shows every workspace
+  on every computer in three columns: "Needs you" (waiting for you, errored, merge conflicts,
+  checks failing, changes requested, finished but not looked at, review done but still open, and
+  ready to merge) regardless of initiative; the initiatives, each with its lead and first five
+  workspaces; and the standalone workspaces, working ones first. Each card shows the agent status,
+  project, last activity, lines changed, why it needs you, and its pull requests with checks and
+  review state.
+
 ## 0.1.57 — unreleased
 
 - Agents are told that the chat shows images: saving one as a file and linking or embedding it in a
