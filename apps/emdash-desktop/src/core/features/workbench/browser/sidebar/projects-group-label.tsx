@@ -62,6 +62,24 @@ export const ProjectsGroupLabel = observer(function ProjectsGroupLabel() {
             </DropdownMenu.Group>
             <DropdownMenu.Separator />
             <DropdownMenu.Group>
+              <DropdownMenu.Label>Layout</DropdownMenu.Label>
+              <DropdownMenu.RadioGroup value={getSidebarStore().expandedView ? 'columns' : 'list'}>
+                <DropdownMenu.RadioItem
+                  value="list"
+                  onClick={() => getSidebarStore().setExpandedView(false)}
+                >
+                  One list
+                </DropdownMenu.RadioItem>
+                <DropdownMenu.RadioItem
+                  value="columns"
+                  onClick={() => getSidebarStore().setExpandedView(true)}
+                >
+                  Two columns (initiatives | workspaces)
+                </DropdownMenu.RadioItem>
+              </DropdownMenu.RadioGroup>
+            </DropdownMenu.Group>
+            <DropdownMenu.Separator />
+            <DropdownMenu.Group>
               <DropdownMenu.Label>Group by</DropdownMenu.Label>
               <DropdownMenu.RadioGroup value={getSidebarStore().groupBy}>
                 <DropdownMenu.RadioItem

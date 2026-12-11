@@ -133,6 +133,7 @@ describe('SidebarStore project ordering', () => {
       taskOrderByProject: {},
       taskSortBy: 'created-at',
       groupBy: 'project',
+      expandedView: false,
     });
     const store = new SidebarStore(manager);
     store.attachMemento(handle);
@@ -160,6 +161,7 @@ describe('SidebarStore project ordering', () => {
       taskOrderByProject: {},
       taskSortBy: 'updated-at',
       groupBy: 'project',
+      expandedView: false,
     });
 
     store.attachMemento(handle);
@@ -179,6 +181,7 @@ describe('SidebarStore project ordering', () => {
       taskOrderByProject: {},
       taskSortBy: 'created-at',
       groupBy: 'project',
+      expandedView: false,
     });
     store.attachMemento(handle);
 
@@ -299,7 +302,11 @@ describe('SidebarStore grouping', () => {
 
   it('groups by project by default and remembers the choice', () => {
     const store = new SidebarStore(projectManager([]));
-    const handle = mementoHandle({ ...workbenchSidebarDefault(), groupBy: 'project' });
+    const handle = mementoHandle({
+      ...workbenchSidebarDefault(),
+      groupBy: 'project',
+      expandedView: false,
+    });
     store.attachMemento(handle);
     expect(store.groupBy).toBe('project');
 
@@ -317,6 +324,7 @@ function workbenchSidebarDefault(): WorkbenchSidebarState {
     taskOrderByProject: {},
     taskSortBy: 'created-at',
     groupBy: 'project',
+    expandedView: false,
   };
 }
 
@@ -674,5 +682,74 @@ describe('SidebarStore with a paired computer', () => {
       expect(listed[0]).toBe('p00');
       expect(listed.filter((id) => id === 'p00')).toHaveLength(1);
     }
+  });
+});
+
+describe('SidebarStore expanded view', () => {
+  function setup() {
+    initiativesState.initiatives = [{ id: 'i-big', name: 'Big one', leadTaskId: 'lead' }];
+    const memberIds = ['lead', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'];
+    const manager = projectManagerWithTasks([
+      {
+        id: 'api',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        taskIds: [...memberIds, 's1', 's2'],
+      },
+    ]);
+    const tasks = (
+      manager.projects.get('api') as unknown as {
+        context: {
+          context: {
+            get: (token: unknown) => { tasks: Map<string, { data: Record<string, unknown> }> };
+          };
+        };
+      }
+    ).context.context.get(taskManagerStoreToken).tasks;
+    for (const id of memberIds) tasks.get(id)!.data.initiativeId = 'i-big';
+    const store = new SidebarStore(manager);
+    store.setExpandedView(true);
+    return store;
+  }
+
+  const ids = (rows: { kind: string; taskId?: string }[]) =>
+    rows.flatMap((row) => (row.kind === 'task' ? [row.taskId] : []));
+
+  it('puts initiatives in one column and standalone workspaces in the other', () => {
+    const { initiatives, standalone } = setup().columnRows;
+    expect(initiatives[0]).toMatchObject({ kind: 'initiative', initiativeId: 'i-big', count: 8 });
+    expect(ids(initiatives).every((id) => id!.startsWith('m') || id === 'lead')).toBe(true);
+    expect(ids(standalone).sort()).toEqual(['s1', 's2']);
+  });
+
+  it('shows an initiative’s lead and first members, then "Show more" for the rest', () => {
+    const store = setup();
+    const { initiatives } = store.columnRows;
+    expect(ids(initiatives)).toHaveLength(5);
+    expect(ids(initiatives)[0]).toBe('lead');
+    expect(initiatives.at(-1)).toEqual({
+      kind: 'more',
+      groupKey: 'initiative-column:i-big',
+      remaining: 3,
+      indent: 'initiative',
+    });
+
+    store.showMore('initiative-column:i-big');
+    expect(ids(store.columnRows.initiatives)).toHaveLength(8);
+    expect(store.columnRows.initiatives.some((row) => row.kind === 'more')).toBe(false);
+  });
+
+  it('lists both columns, initiatives first, for keyboard navigation', () => {
+    const store = setup();
+    expect(store.visibleTaskEntries.map((entry) => entry.taskId)).toEqual([
+      ...ids(store.columnRows.initiatives),
+      ...ids(store.columnRows.standalone),
+    ]);
+  });
+
+  it('is remembered, and off by default', () => {
+    const store = setup();
+    expect(store.expandedView).toBe(true);
+    store.setExpandedView(false);
+    expect(store.expandedView).toBe(false);
   });
 });

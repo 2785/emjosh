@@ -42,10 +42,15 @@ import { SidebarTaskItem } from './task-item';
 
 const ROW_HEIGHT = 32;
 
-export const SidebarVirtualList = observer(function SidebarVirtualList() {
-  const rows = getSidebarStore().sidebarRows;
+export const SidebarVirtualList = observer(function SidebarVirtualList({
+  rows: givenRows,
+}: {
+  /** The rows to list; the sidebar's own rows when omitted. */
+  rows?: SidebarRow[];
+}) {
+  const rows = givenRows ?? getSidebarStore().sidebarRows;
   // Manual drag order is per project, so ungrouped lists only follow the sort.
-  const flat = getSidebarStore().groupBy !== 'project';
+  const flat = givenRows !== undefined || getSidebarStore().groupBy !== 'project';
   const { currentView } = useWorkspaceSlots();
   const taskParams = useViewParams(taskViewDef) ?? {
     projectId: undefined,

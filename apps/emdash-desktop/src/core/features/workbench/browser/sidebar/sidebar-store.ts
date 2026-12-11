@@ -64,6 +64,8 @@ export type SidebarRow =
 /** Tasks a group shows at first, and how many more each "Show more" adds. */
 export const SIDEBAR_GROUP_PAGE = 15;
 export const SIDEBAR_GROUP_STEP = 30;
+/** Members an initiative shows in the expanded view: its lead orchestrates the rest. */
+export const INITIATIVE_COLUMN_PAGE = 5;
 
 type TaskEntry = { projectId: string; task: TaskStore };
 
@@ -219,6 +221,10 @@ export class SidebarStore {
 
   /** This computer's rows, then a headed section for each paired computer with projects here. */
   get sidebarRows(): SidebarRow[] {
+    if (this.expandedView) {
+      const { initiatives, standalone } = this.columnRows;
+      return [...initiatives, ...standalone];
+    }
     const rows = this.rowsFor(LOCAL_SCOPE);
     const hosts = new Set<string>();
     for (const project of this.projectManager.projects.values()) {
@@ -264,8 +270,15 @@ export class SidebarStore {
     return rows;
   }
 
-  /** The ungrouped list split under initiative headers, then "Other" for the rest. */
-  private initiativeRows(scope: Scope): SidebarRow[] {
+  /**
+   * The visible tasks of a scope split by initiative: each initiative with its members (the lead
+   * first, then members in landing order, then the independent ones), newest activity first, and
+   * the tasks that belong to none.
+   */
+  private initiativeGroups(scope: Scope): {
+    groups: { initiativeId: string; label: string; members: TaskEntry[] }[];
+    other: TaskEntry[];
+  } {
     const { byId, initiatives } = getInitiativesStore();
     const grouped = new Map<string | null, TaskEntry[]>();
     for (const entry of this.visibleUnpinnedTasks(scope)) {
@@ -289,7 +302,7 @@ export class SidebarStore {
       );
     }
     this._initiativeOrder = stableOrderByActivity(this._initiativeOrder, activity);
-    const rows: SidebarRow[] = [];
+    const groups: { initiativeId: string; label: string; members: TaskEntry[] }[] = [];
     for (const initiativeId of this._initiativeOrder) {
       const initiative = byId.get(initiativeId);
       const unordered = grouped.get(initiativeId);
@@ -304,21 +317,28 @@ export class SidebarStore {
         if (!linked.has(id)) return Number.MAX_SAFE_INTEGER;
         return ranks.get(id) ?? Number.MAX_SAFE_INTEGER - 1;
       };
-      const members = [...unordered].sort((a, b) => sortKey(a) - sortKey(b));
+      groups.push({
+        initiativeId: initiative.id,
+        label: initiative.name,
+        members: [...unordered].sort((x, y) => sortKey(x) - sortKey(y)),
+      });
+    }
+    return { groups, other: grouped.get(null) ?? [] };
+  }
+
+  /** The ungrouped list split under initiative headers, then "Other" for the rest. */
+  private initiativeRows(scope: Scope): SidebarRow[] {
+    const { groups, other } = this.initiativeGroups(scope);
+    const rows: SidebarRow[] = [];
+    for (const { initiativeId, label, members } of groups) {
       rows.push(
-        {
-          kind: 'initiative',
-          initiativeId: initiative.id,
-          label: initiative.name,
-          count: members.length,
-        },
+        { kind: 'initiative', initiativeId, label, count: members.length },
         // Initiatives list every member: they get archived as a whole, so they stay short.
         ...members.map(
           ({ projectId, task }): SidebarRow => ({ kind: 'task', projectId, taskId: task.data.id })
         )
       );
     }
-    const other = grouped.get(null) ?? [];
     if (rows.length === 0) return this.paginate(`${scope.key}all`, other, 'none');
     if (other.length > 0) {
       rows.push(
@@ -327,6 +347,46 @@ export class SidebarStore {
       );
     }
     return rows;
+  }
+
+  /** Whether the sidebar shows initiatives and standalone workspaces in two columns. */
+  get expandedView(): boolean {
+    return this.state.expandedView ?? false;
+  }
+
+  setExpandedView(expandedView: boolean): void {
+    this.updateState((current) => ({ ...current, expandedView }));
+  }
+
+  /**
+   * The expanded view's columns. Initiatives: each with its first few members (its lead
+   * orchestrates the rest) and "Show more". Workspaces: this computer's standalone ones, then
+   * a headed section for each paired computer.
+   */
+  get columnRows(): { initiatives: SidebarRow[]; standalone: SidebarRow[] } {
+    const { groups, other } = this.initiativeGroups(LOCAL_SCOPE);
+    const initiatives: SidebarRow[] = [];
+    for (const { initiativeId, label, members } of groups) {
+      initiatives.push(
+        { kind: 'initiative', initiativeId, label, count: members.length },
+        ...this.paginate(
+          `initiative-column:${initiativeId}`,
+          members,
+          'initiative',
+          INITIATIVE_COLUMN_PAGE
+        )
+      );
+    }
+    const standalone = this.paginate('standalone-column', other, 'none');
+    const hosts = new Set<string>();
+    for (const project of this.projectManager.projects.values()) {
+      const host = peerHostOf(project);
+      if (host) hosts.add(host);
+    }
+    for (const host of [...hosts].sort()) {
+      standalone.push({ kind: 'computer', host }, ...this.rowsFor(peerScope(host)));
+    }
+    return { initiatives, standalone };
   }
 
   /** Every visible unpinned task across available projects, in one sorted list. */
@@ -342,9 +402,10 @@ export class SidebarStore {
   private paginate(
     groupKey: string,
     entries: readonly TaskEntry[],
-    indent: Extract<SidebarRow, { kind: 'more' }>['indent']
+    indent: Extract<SidebarRow, { kind: 'more' }>['indent'],
+    firstPage: number = SIDEBAR_GROUP_PAGE
   ): SidebarRow[] {
-    const limit = this._groupLimits.get(groupKey) ?? SIDEBAR_GROUP_PAGE;
+    const limit = this._groupLimits.get(groupKey) ?? firstPage;
     const rows: SidebarRow[] = [];
     let remaining = 0;
     entries.forEach(({ projectId, task }, index) => {
@@ -365,7 +426,10 @@ export class SidebarStore {
 
   /** Lists more of a group's older tasks. */
   showMore(groupKey: string): void {
-    const limit = this._groupLimits.get(groupKey) ?? SIDEBAR_GROUP_PAGE;
+    const first = groupKey.startsWith('initiative-column:')
+      ? INITIATIVE_COLUMN_PAGE
+      : SIDEBAR_GROUP_PAGE;
+    const limit = this._groupLimits.get(groupKey) ?? first;
     this._groupLimits.set(groupKey, limit + SIDEBAR_GROUP_STEP);
   }
 

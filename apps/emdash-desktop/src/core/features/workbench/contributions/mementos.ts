@@ -14,6 +14,8 @@ const workbenchSidebarV1Schema = z.object({
    * list by initiative.
    */
   groupBy: z.enum(['project', 'initiative', 'none']).default('project'),
+  /** Shows initiatives and standalone workspaces in two columns. */
+  expandedView: z.boolean().default(false),
 });
 
 export const workbenchSidebarSchema = defineVersionedSchema()
@@ -33,6 +35,7 @@ export const workbenchSidebarMemento = defineMemento({
     taskOrderByProject: {},
     taskSortBy: 'created-at' as const,
     groupBy: 'project' as const,
+    expandedView: false,
   },
 });
 

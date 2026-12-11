@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite';
 import React from 'react';
 import { automationsViewDef } from '@core/features/automations/contributions/views';
 import { settingsViewDef } from '@core/features/settings/contributions/views';
+import { getSidebarStore } from '@core/features/workbench/contributions/browser/app-stores';
 import { useOpenModal } from '@core/manifests/browser/modal-api';
 import { IS_PERSONAL } from '@core/primitives/app-identity/api/app-identity';
 import { BoundShortcut } from '@core/primitives/keybindings/browser/shortcut';
@@ -14,6 +15,7 @@ import {
 } from '@core/primitives/navigation/browser/navigation-hooks';
 import { cn } from '@core/primitives/styling/browser/cn';
 import { FRAME_TINTED_CLASS } from '@core/primitives/theme/api/frame-tint';
+import { ExpandedColumns } from './expanded-columns';
 import { SidebarPinnedTaskList } from './pinned-task-list';
 import { ProjectsGroupLabel } from './projects-group-label';
 import {
@@ -37,6 +39,7 @@ export const LeftSidebar: React.FC = observer(function LeftSidebar() {
 
   const openFeedbackModal = useOpenModal('feedbackModal');
   const { isDragOver, onDragOver, onDragEnter, onDragLeave, onDrop } = useSidebarDrop();
+  const expanded = getSidebarStore().expandedView;
 
   return (
     <div
@@ -61,15 +64,21 @@ export const LeftSidebar: React.FC = observer(function LeftSidebar() {
       <SidebarSpace />
       <SidebarContainer className="min-h-0 w-full flex-1 border-r-0">
         <SidebarContent className="flex flex-col">
-          <SidebarPinnedTaskList />
-          <SidebarGroup className="mb-0 flex min-h-0 flex-1 flex-col">
-            <ProjectsGroupLabel />
-            <SidebarGroupContent className="flex min-h-0 flex-1 flex-col">
-              <SidebarMenu className="flex min-h-0 flex-1 flex-col">
-                <SidebarVirtualList />
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          {expanded ? (
+            <ExpandedColumns />
+          ) : (
+            <>
+              <SidebarPinnedTaskList />
+              <SidebarGroup className="mb-0 flex min-h-0 flex-1 flex-col">
+                <ProjectsGroupLabel />
+                <SidebarGroupContent className="flex min-h-0 flex-1 flex-col">
+                  <SidebarMenu className="flex min-h-0 flex-1 flex-col">
+                    <SidebarVirtualList />
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            </>
+          )}
         </SidebarContent>
         <SidebarFooter>
           <SidebarMenu>

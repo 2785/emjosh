@@ -1,5 +1,7 @@
 import { Resizable, useCollapsiblePanelBinding } from '@emdash/ui/react/primitives';
+import { observer } from 'mobx-react-lite';
 import { type ReactNode } from 'react';
+import { getSidebarStore } from '@core/features/workbench/contributions/browser/app-stores';
 import { useWorkspaceLayoutContext } from '@core/features/workbench/contributions/browser/layout-provider';
 
 const LEFT_PANEL_DEFAULT_SIZE = '20%';
@@ -9,6 +11,9 @@ const LEFT_PANEL_DEFAULT_SIZE = '20%';
 // semantic close.
 const LEFT_SIDEBAR_MIN_SIZE = '200px';
 const LEFT_SIDEBAR_MAX_SIZE = '30%';
+const LEFT_PANEL_WIDE_DEFAULT_SIZE = '38%';
+const LEFT_SIDEBAR_WIDE_MIN_SIZE = '440px';
+const LEFT_SIDEBAR_WIDE_MAX_SIZE = '65%';
 const MAIN_PANEL_MIN_SIZE = '30%';
 
 // Drag-to-close threshold for the left sidebar, in percent of the group. A
@@ -23,7 +28,12 @@ interface WorkspaceLayoutProps {
   mainContent: ReactNode;
 }
 
-export function WorkspaceLayout({ leftSidebar, mainContent }: WorkspaceLayoutProps) {
+export const WorkspaceLayout = observer(function WorkspaceLayout({
+  leftSidebar,
+  mainContent,
+}: WorkspaceLayoutProps) {
+  // Two columns need room for both.
+  const wide = getSidebarStore().expandedView;
   const { isLeftOpen, toggleLeftSidebar, layoutStorage } = useWorkspaceLayoutContext();
   const binding = useCollapsiblePanelBinding({
     storageKey: 'workspace-outer',
@@ -45,9 +55,12 @@ export function WorkspaceLayout({ leftSidebar, mainContent }: WorkspaceLayoutPro
         <>
           <Resizable.Panel
             {...binding.collapsiblePanelProps}
-            defaultSize={binding.collapsiblePanelProps.defaultSize ?? LEFT_PANEL_DEFAULT_SIZE}
-            minSize={LEFT_SIDEBAR_MIN_SIZE}
-            maxSize={LEFT_SIDEBAR_MAX_SIZE}
+            defaultSize={
+              binding.collapsiblePanelProps.defaultSize ??
+              (wide ? LEFT_PANEL_WIDE_DEFAULT_SIZE : LEFT_PANEL_DEFAULT_SIZE)
+            }
+            minSize={wide ? LEFT_SIDEBAR_WIDE_MIN_SIZE : LEFT_SIDEBAR_MIN_SIZE}
+            maxSize={wide ? LEFT_SIDEBAR_WIDE_MAX_SIZE : LEFT_SIDEBAR_MAX_SIZE}
             collapsible
             collapsedSize="0%"
           >
@@ -61,7 +74,7 @@ export function WorkspaceLayout({ leftSidebar, mainContent }: WorkspaceLayoutPro
       </Resizable.Panel>
     </Resizable.Group>
   );
-}
+});
 
 interface WorkspaceContentLayoutProps {
   titlebarSlot: ReactNode;

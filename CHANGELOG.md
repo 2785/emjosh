@@ -3,6 +3,12 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.58 — unreleased
+
+- The sidebar has an expanded view (the sort menu's Layout: "Two columns"): initiatives in one
+  column, each with its lead and first five workspaces and a "Show more", and standalone
+  workspaces in the other, in a slightly different shade. The sidebar widens to fit both.
+
 ## 0.1.57 — unreleased
 
 - Agents are told that the chat shows images: saving one as a file and linking or embedding it in a
