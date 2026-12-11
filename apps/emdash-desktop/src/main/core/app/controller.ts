@@ -186,6 +186,14 @@ export const appOperations = {
     appService.minimizeWindow();
     return { success: true };
   },
+  openOverviewWindow: () => {
+    appService.openOverviewWindow();
+    return { success: true };
+  },
+  openTaskInMainWindow: ({ projectId, taskId }: { projectId: string; taskId: string }) => {
+    appService.openTaskInMainWindow(projectId, taskId);
+    return { success: true };
+  },
   toggleMaximizeWindow: () => {
     appService.toggleMaximizeWindow();
     return { success: true };

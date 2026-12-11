@@ -104,9 +104,15 @@ export type OverviewInitiative = { id: string; name: string; leadTaskId: string 
 
 export type OverviewCard = { entry: OverviewEntry; attention: Attention[] };
 
+/** Workspaces whose most pressing need is the same, listed under that need. */
+export type NeedsGroup = { attention: Attention; cards: OverviewCard[] };
+
 export type OverviewColumns = {
-  /** Everything that needs a look, whichever initiative or computer it belongs to. */
-  needsYou: OverviewCard[];
+  /**
+   * Everything that needs a look, whichever initiative or computer it belongs to, grouped by its
+   * most pressing need (most pressing group first).
+   */
+  needsYou: NeedsGroup[];
   initiatives: {
     initiative: OverviewInitiative;
     /** Lead first, then the rest by activity. */
@@ -127,13 +133,14 @@ export function buildOverview(
   const known = new Map(initiatives.map((initiative) => [initiative.id, initiative]));
   const cards = entries.map((entry): OverviewCard => ({ entry, attention: attentionOf(entry) }));
 
-  const needsYou = cards
-    .filter((card) => card.attention.length > 0)
-    .sort(
-      (a, b) =>
-        ORDER.indexOf(a.attention[0]!.kind) - ORDER.indexOf(b.attention[0]!.kind) ||
-        byActivity(a, b)
-    );
+  const groups = new Map<AttentionKind, NeedsGroup>();
+  for (const card of cards.filter((c) => c.attention.length > 0).sort(byActivity)) {
+    const top = card.attention[0]!;
+    const group = groups.get(top.kind);
+    if (group) group.cards.push(card);
+    else groups.set(top.kind, { attention: top, cards: [card] });
+  }
+  const needsYou = ORDER.flatMap((kind) => groups.get(kind) ?? []);
 
   const members = new Map<string, OverviewCard[]>();
   const standalone: OverviewCard[] = [];

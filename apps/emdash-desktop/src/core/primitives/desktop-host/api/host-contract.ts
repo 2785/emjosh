@@ -35,6 +35,8 @@ export interface ActiveSessionSummary {
 
 export type DesktopHostEvent =
   | { type: 'menu-command'; commandId: string }
+  /** Open a workspace in the main window (asked for by another window, such as the overview). */
+  | { type: 'open-task'; projectId: string; taskId: string }
   | { type: 'menu-check-for-updates' }
   | { type: 'menu-undo' }
   | { type: 'menu-redo' }
@@ -164,6 +166,13 @@ export const desktopHostContract = defineContract({
     output: z.custom<ActionResult & { dataUrl?: string }>(),
   }),
   minimizeWindow: procedure({ input: z.void(), output: z.custom<ActionResult>() }),
+  /** Opens the overview of every workspace in a window of its own. */
+  openOverviewWindow: procedure({ input: z.void(), output: z.custom<ActionResult>() }),
+  /** Brings the main window forward on a workspace. */
+  openTaskInMainWindow: procedure({
+    input: z.object({ projectId: z.string(), taskId: z.string() }),
+    output: z.custom<ActionResult>(),
+  }),
   toggleMaximizeWindow: procedure({ input: z.void(), output: z.custom<ActionResult>() }),
   closeWindow: procedure({ input: z.void(), output: z.custom<ActionResult>() }),
   isWindowMaximized: procedure({ input: z.void(), output: z.boolean() }),

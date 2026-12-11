@@ -3,15 +3,13 @@ import { FolderPlus, LayoutDashboard, ListFilter } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
 import { usePeerOverview } from '@core/features/peers/api/browser/peer-overview-store';
 import { getSidebarStore } from '@core/features/workbench/contributions/browser/app-stores';
-import { overviewViewDef } from '@core/features/workbench/contributions/views';
 import { useOpenModal } from '@core/manifests/browser/modal-api';
+import { getHostClient } from '@core/primitives/desktop-host/browser/host-client';
 import { BoundShortcut } from '@core/primitives/keybindings/browser/shortcut';
-import { useNavigate } from '@core/primitives/navigation/browser/navigation-hooks';
 import { NewTaskButton } from './new-task-button';
 
 export const ProjectsGroupLabel = observer(function ProjectsGroupLabel() {
   const openAddProjectModal = useOpenModal('addProjectModal');
-  const { navigate } = useNavigate();
   const { computerName, computers } = usePeerOverview();
 
   return (
@@ -30,14 +28,16 @@ export const ProjectsGroupLabel = observer(function ProjectsGroupLabel() {
                 variant="ghost"
                 size="xs"
                 icon
-                onClick={() => navigate(overviewViewDef({}))}
+                onClick={() => void getHostClient().then((client) => client.openOverviewWindow())}
                 aria-label="Overview"
               >
                 <LayoutDashboard />
               </Button>
             }
           />
-          <Tooltip.Content>Overview: what needs you, initiatives, workspaces</Tooltip.Content>
+          <Tooltip.Content>
+            Overview window: what needs you, initiatives, workspaces
+          </Tooltip.Content>
         </Tooltip.Root>
         {/* Without project rows there is no per-project "+", so offer one here. */}
         {getSidebarStore().groupBy !== 'project' && <NewTaskButton />}

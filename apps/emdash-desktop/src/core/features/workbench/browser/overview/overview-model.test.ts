@@ -69,7 +69,7 @@ describe('attention', () => {
 describe('overview columns', () => {
   const initiatives = [{ id: 'i1', name: 'Big', leadTaskId: 'lead' }];
 
-  it('lists what needs you across initiatives, most pressing first', () => {
+  it('groups what needs you by its most pressing need, across initiatives', () => {
     const { needsYou } = buildOverview(
       [
         entry('quiet'),
@@ -79,7 +79,25 @@ describe('overview columns', () => {
       ],
       initiatives
     );
-    expect(needsYou.map((card) => card.entry.taskId)).toEqual(['waiting', 'failing', 'ready']);
+    expect(
+      needsYou.map((group) => [group.attention.kind, group.cards.map((c) => c.entry.taskId)])
+    ).toEqual([
+      ['waiting', ['waiting']],
+      ['checks-failing', ['failing']],
+      ['ready', ['ready']],
+    ]);
+  });
+
+  it('puts workspaces with the same need under one heading, newest first', () => {
+    const { needsYou } = buildOverview(
+      [
+        entry('old', { status: 'completed', lastActivityAt: '2026-11-01T00:00:00Z' }),
+        entry('new', { status: 'completed', lastActivityAt: '2026-12-02T00:00:00Z' }),
+      ],
+      []
+    );
+    expect(needsYou).toHaveLength(1);
+    expect(needsYou[0]!.cards.map((c) => c.entry.taskId)).toEqual(['new', 'old']);
   });
 
   it('groups initiative members under their initiative, lead first, and the rest as standalone', () => {

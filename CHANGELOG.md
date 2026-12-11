@@ -5,13 +5,15 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.58 — unreleased
 
-- An Overview screen (the dashboard button beside the sidebar's sort menu) shows every workspace
-  on every computer in three columns: "Needs you" (waiting for you, errored, merge conflicts,
-  checks failing, changes requested, finished but not looked at, review done but still open, and
-  ready to merge) regardless of initiative; the initiatives, each with its lead and first five
-  workspaces; and the standalone workspaces, working ones first. Each card shows the agent status,
-  project, last activity, lines changed, why it needs you, and its pull requests with checks and
-  review state.
+- An Overview window (the dashboard button beside the sidebar's sort menu) shows every workspace
+  on every computer in three columns. "Needs you" lists, regardless of initiative, what is waiting
+  for you, errored, in merge conflict, failing checks, with changes requested, finished but not
+  looked at, with its review done but the workspace still open, or ready to merge, under a heading
+  for each so a reason isn't repeated on every card. "Initiatives" shows each with its lead and
+  first five workspaces, and "Workspaces" the standalone ones, working first. Cards show the
+  agent's logo (the default agent's too), the initiative lead crown and alias, account dots, the
+  agent status, project, last activity, lines changed, and pull requests with checks and review
+  state. Clicking a card opens that workspace in the main window.
 
 ## 0.1.57 — unreleased
 
