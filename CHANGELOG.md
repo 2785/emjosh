@@ -14,6 +14,11 @@ Upstream Emdash changes are not listed.
   agent's logo (the default agent's too), the initiative lead crown and alias, account dots, the
   agent status, project, last activity, lines changed, and pull requests with checks and review
   state. Clicking a card opens that workspace in the main window.
+- An archived workspace receives nothing. Initiative messages (a lead's decision broadcast, the
+  user's posts, direct messages) were still pushed into archived members' chats, restarting them;
+  they now skip them, and `send_to_workspace`, `update_workspace_settings` and
+  `add_workspace_agent` (and messages from another computer) refuse an archived workspace with a
+  note to unarchive it first.
 - Banners are merged when a flood of agents finish together: the first three show as they come,
   and the rest within the next seconds become one ("9 agents finished working", naming the first
   three) instead of one banner each, here and on paired devices.
