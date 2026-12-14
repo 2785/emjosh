@@ -16,6 +16,7 @@ import type { Clock, NotificationSink, NotificationStore, TimerHandle } from '..
 import { systemClock } from '../api/ports';
 import type { RoutingContext, RoutingPolicy } from '../api/routing';
 import { defaultRoutingPolicy } from '../api/routing';
+import { BurstCoalescer } from './burst-coalescer';
 
 const DEFAULT_BATCH_WINDOW_MS = 2_000;
 const DEFAULT_RETENTION_MS = 14 * 24 * 60 * 60 * 1_000;
@@ -48,9 +49,15 @@ export class NotificationService {
   private readonly pendingBatches = new Map<string, PendingBatch>();
   private readonly seenDedupeKeys = new Map<string, string>();
   private initializePromise: Promise<void> | undefined;
+  private readonly banners: BurstCoalescer;
 
   constructor(private readonly deps: NotificationServiceDeps) {
     this.clock = deps.clock ?? systemClock;
+    this.banners = new BurstCoalescer(this.clock, async (batch) => {
+      await this.sinks.get('system')?.deliver(batch);
+      // Remote devices (the remote control web app) get what the desktop banner gets.
+      await this.sinks.get('push')?.deliver(batch);
+    });
     this.routingPolicy = deps.routingPolicy ?? defaultRoutingPolicy;
     this.list = cell<NotificationList>({});
     this.feed = expose(
@@ -174,6 +181,7 @@ export class NotificationService {
     this.disposers.clear();
     for (const pending of this.pendingBatches.values()) this.clock.clearTimeout(pending.timer);
     this.pendingBatches.clear();
+    this.banners.dispose();
     this.sinks.clear();
     void this.feed.dispose();
     this.delivery.dispose();
@@ -219,11 +227,8 @@ export class NotificationService {
     const summary = summarize(batch.items);
     const deliveryBatch = { notification, items: batch.items, summary };
 
-    if (decision.system) {
-      await this.sinks.get('system')?.deliver(deliveryBatch);
-      // Remote devices (the remote control web app) get what the desktop banner gets.
-      await this.sinks.get('push')?.deliver(deliveryBatch);
-    }
+    // A flood of banners is merged into one (see BurstCoalescer).
+    if (decision.system) this.banners.submit(deliveryBatch);
     if (decision.sound) {
       await this.sinks.get('sound')?.deliver(deliveryBatch);
     }
