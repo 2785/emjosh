@@ -14,6 +14,9 @@ Upstream Emdash changes are not listed.
   agent's logo (the default agent's too), the initiative lead crown and alias, account dots, the
   agent status, project, last activity, lines changed, and pull requests with checks and review
   state. Clicking a card opens that workspace in the main window.
+- Notification sounds are rate-limited: when many agents finish together (a dozen at once is
+  common with an initiative) the completion sound plays at most once every 6 seconds, and the
+  attention sound once every 3, instead of once per workspace.
 
 ## 0.1.57 — unreleased
 
