@@ -121,8 +121,11 @@ async function bootstrap() {
       log.warn('[monaco-bootstrap] init failed:', error);
     })
     .then(() => bootMark('monaco-ready'));
-  initSoundPlayer();
-  initNotificationDeliveryListener((sound, dedupeKey) => soundPlayer.play(sound, dedupeKey));
+  // The overview window must not ding too: the main window already plays every sound.
+  if (!IS_OVERVIEW_WINDOW) {
+    initSoundPlayer();
+    initNotificationDeliveryListener((sound, dedupeKey) => soundPlayer.play(sound, dedupeKey));
+  }
   initRendererPerfVitals();
   configureDevPerfClient(async () => (await getDesktopWireClient()).devPerf);
 
