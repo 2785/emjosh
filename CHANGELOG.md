@@ -3,6 +3,12 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.58 — unreleased
+
+- Notification sounds are rate-limited: when many agents finish together (a dozen at once is
+  common with an initiative) the completion sound plays at most once every 6 seconds, and the
+  attention sound once every 3, instead of once per workspace.
+
 ## 0.1.57 — unreleased
 
 - Agents are told that the chat shows images: saving one as a file and linking or embedding it in a
