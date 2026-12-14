@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import {
   isInitiativeEvent,
   type Initiative,
@@ -588,17 +588,30 @@ export class InitiativesService {
   async recipients(message: InitiativeMessage): Promise<string[]> {
     const initiative = await this.get(message.initiativeId);
     if (!initiative) return [];
+    // An archived workspace receives nothing.
+    const archived = new Set(
+      initiative.taskIds.length === 0
+        ? []
+        : (
+            await this.db
+              .select({ id: tasks.id })
+              .from(tasks)
+              .where(and(inArray(tasks.id, initiative.taskIds), isNotNull(tasks.archivedAt)))
+          ).map((row) => row.id)
+    );
     const reached = await Promise.all(
-      initiative.taskIds.map(async (taskId) =>
-        messageReachesTask(
-          message,
-          taskId,
-          await this.subscriptions(initiative.id, taskId),
-          initiative.leadTaskId
+      initiative.taskIds
+        .filter((taskId) => !archived.has(taskId))
+        .map(async (taskId) =>
+          messageReachesTask(
+            message,
+            taskId,
+            await this.subscriptions(initiative.id, taskId),
+            initiative.leadTaskId
+          )
+            ? taskId
+            : null
         )
-          ? taskId
-          : null
-      )
     );
     return reached.filter((taskId): taskId is string => taskId !== null);
   }

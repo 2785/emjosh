@@ -5,6 +5,11 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.58 — unreleased
 
+- An archived workspace receives nothing. Initiative messages (a lead's decision broadcast, the
+  user's posts, direct messages) were still pushed into archived members' chats, restarting them;
+  they now skip them, and `send_to_workspace`, `update_workspace_settings` and
+  `add_workspace_agent` (and messages from another computer) refuse an archived workspace with a
+  note to unarchive it first.
 - Banners are merged when a flood of agents finish together: the first three show as they come,
   and the rest within the next seconds become one ("9 agents finished working", naming the first
   three) instead of one banner each, here and on paired devices.

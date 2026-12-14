@@ -1,4 +1,5 @@
 import { openFixture } from '@tooling/utils/db';
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { projects, tasks } from '@core/services/app-db/node/schema';
 import { InitiativesService } from './initiatives-service';
@@ -208,5 +209,29 @@ describe('InitiativesService', () => {
       "Initiative 'missing' was not found."
     );
     await expect(service.assertCanJoin(initiative.id, 'api')).rejects.toThrow(/is taken by/);
+  });
+
+  it('reaches no archived workspace, with a broadcast or one addressed to it', async () => {
+    const { id } = await service.create('Accounts v2');
+    await service.setTaskInitiative(['t1', 't2', 't3'], id);
+    const broadcast = await service.post({ initiativeId: id, fromTaskId: null, body: 'to all' });
+    const direct = await service.post({
+      initiativeId: id,
+      fromTaskId: null,
+      toTaskId: 't3',
+      body: 'to the archived one',
+    });
+    expect(await service.recipients(broadcast)).toEqual(['t1', 't2', 't3']);
+    expect(await service.recipients(direct)).toEqual(['t3']);
+
+    fixture.db
+      .update(tasks)
+      .set({ archivedAt: '2026-12-01 00:00:00' })
+      .where(eq(tasks.id, 't3'))
+      .run();
+    expect(await service.recipients(broadcast)).toEqual(['t1', 't2']);
+    expect(await service.recipients(direct)).toEqual([]);
+    // Still a member, so it keeps its place when unarchived.
+    expect((await service.get(id))?.taskIds).toEqual(['t1', 't2', 't3']);
   });
 });

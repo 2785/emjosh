@@ -359,6 +359,7 @@ describe('WorkspaceControlService', () => {
       const { service, deps } = setup([
         workspace({ id: 'self', name: 'Lead' }),
         workspace({ id: 'other', name: 'API' }),
+        workspace({ id: 'old', name: 'Old', archived: true }),
       ]);
       const conversations = {
         settings: vi.fn(async () => []),
@@ -389,6 +390,29 @@ describe('WorkspaceControlService', () => {
         'self',
         expect.objectContaining({ forbidMode: true })
       );
+    });
+
+    it('delivers nothing to an archived workspace', async () => {
+      const { service, conversations, caller } = withConversations();
+      await expect(
+        service.sendToWorkspace(caller, { workspaceId: 'old', message: 'hi' })
+      ).rejects.toThrow('archived');
+      await expect(
+        service.updateWorkspaceSettings(caller, { workspaceId: 'old', options: { model: 'x' } })
+      ).rejects.toThrow('archived');
+      await expect(
+        service.addWorkspaceAgent(caller, { workspaceId: 'old', provider: 'claude' })
+      ).rejects.toThrow('archived');
+      await expect(
+        service.sendFromPeer({
+          workspaceId: 'old',
+          message: 'hi',
+          from: { computer: 'Studio' },
+        })
+      ).rejects.toThrow('archived');
+      expect(conversations.send).not.toHaveBeenCalled();
+      expect(conversations.updateSettings).not.toHaveBeenCalled();
+      expect(conversations.addAgent).not.toHaveBeenCalled();
     });
 
     it('marks messages as sent by the calling workspace, and refuses messaging or stopping itself', async () => {

@@ -1458,6 +1458,7 @@ export class WorkspaceControlService {
     }
   ) {
     const { workspace, isSelf } = await this.targetWorkspace(caller, input.workspaceId);
+    this.assertNotArchived(workspace);
     return {
       workspaceId: workspace.id,
       ...(await this.requireConversations().updateSettings(workspace.id, {
@@ -1467,6 +1468,15 @@ export class WorkspaceControlService {
         forbidMode: isSelf,
       })),
     };
+  }
+
+  /** An archived workspace receives nothing; unarchive it first. */
+  private assertNotArchived(workspace: ControlWorkspace): void {
+    if (workspace.archived) {
+      throw new Error(
+        `Workspace "${workspace.name}" is archived and receives nothing; unarchive_workspaces it first.`
+      );
+    }
   }
 
   /** Types a message into another workspace's chat, marked as coming from the caller. */
@@ -1481,6 +1491,7 @@ export class WorkspaceControlService {
   ) {
     const { workspace, isSelf } = await this.targetWorkspace(caller, input.workspaceId);
     if (isSelf) throw new Error("A workspace can't message itself.");
+    this.assertNotArchived(workspace);
     const callerTask = await this.callerTaskId(caller);
     const sender = callerTask
       ? (await this.deps.listWorkspaces({ includeArchived: true })).find((w) => w.id === callerTask)
@@ -1559,6 +1570,7 @@ export class WorkspaceControlService {
     from: { computer: string; workspace?: string };
   }) {
     const workspace = await this.requireWorkspace(input.workspaceId);
+    this.assertNotArchived(workspace);
     const who = input.from.workspace
       ? `workspace "${input.from.workspace}" on the user's computer "${input.from.computer}"`
       : `an agent on the user's computer "${input.from.computer}"`;
@@ -1598,6 +1610,7 @@ export class WorkspaceControlService {
     }
   ) {
     const { workspace } = await this.targetWorkspace(caller, input.workspaceId);
+    this.assertNotArchived(workspace);
     return {
       workspaceId: workspace.id,
       ...(await this.requireConversations().addAgent(workspace.id, {
