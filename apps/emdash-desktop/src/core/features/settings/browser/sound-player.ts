@@ -3,6 +3,7 @@ import type { NotificationSettings } from '@core/primitives/app-settings/api';
 import { getHostClient } from '@core/primitives/desktop-host/browser/host-client';
 import { queryClient } from '@core/primitives/query/browser/query-client';
 import { getAppSettingsClient } from '@core/services/settings/api/client';
+import { admitSound } from './sound-rate-limit';
 
 let audioCtx: AudioContext | null = null;
 let settings: NotificationSettings = {
@@ -18,6 +19,7 @@ let activePreviewTones: Array<() => void> = [];
 let previewGeneration = 0;
 let unsubscribeSettingsCache: (() => void) | null = null;
 const recentSounds = new Map<string, number>();
+const lastPlayedByEvent = new Map<SoundEvent, number>();
 
 const NOTIFICATIONS_QUERY_KEY = ['appSettings', 'notifications', 'meta'] as const;
 const SOUND_DEDUPE_WINDOW_MS = 1_000;
@@ -187,6 +189,8 @@ export const soundPlayer = {
       if (lastPlayedAt !== undefined && now - lastPlayedAt < SOUND_DEDUPE_WINDOW_MS) return;
       recentSounds.set(key, now);
     }
+
+    if (!admitSound(event, Date.now(), lastPlayedByEvent)) return;
 
     try {
       const customSoundPath = settings.customSoundPath?.trim() ?? '';
