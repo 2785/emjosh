@@ -5,6 +5,11 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.58 — unreleased
 
+- Banners are merged when a flood of agents finish together: the first three show as they come,
+  and the rest within the next seconds become one ("9 agents finished working", naming the first
+  three) instead of one banner each, here and on paired devices.
+- Initiative leads are told that a decision or blocked broadcast starts a turn in every member,
+  finished ones included, and to address it to the workspaces it concerns.
 - Notification sounds are rate-limited: when many agents finish together (a dozen at once is
   common with an initiative) the completion sound plays at most once every 6 seconds, and the
   attention sound once every 3, instead of once per workspace.
