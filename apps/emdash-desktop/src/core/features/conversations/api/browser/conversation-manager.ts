@@ -191,6 +191,12 @@ export class ConversationManagerStore implements Disposable {
 
   private listenToAgentStatusChanged(): () => void {
     return this.subscribeConversationEvents((payload) => {
+      if (payload.type === 'seen') {
+        if (payload.taskId !== this.taskId) return;
+        const seenStore = this.conversations.get(payload.conversationId);
+        if (seenStore) runInAction(() => (seenStore.seen = true));
+        return;
+      }
       if (payload.type !== 'agent-status-changed') return;
       if (payload.taskId !== this.taskId) return;
       const conversationStore = this.conversations.get(payload.conversationId);

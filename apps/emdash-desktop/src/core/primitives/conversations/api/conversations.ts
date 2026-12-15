@@ -59,6 +59,8 @@ export type ConversationEvent =
       taskId: string;
       projectId: string;
     }
+  /** A conversation's result was looked at (in any window); its unseen marker clears. */
+  | { type: 'seen'; conversationId: string; taskId: string; projectId: string }
   | {
       type: 'agent-status-changed';
       conversationId: string;
