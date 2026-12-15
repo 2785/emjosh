@@ -5,6 +5,9 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.58 — unreleased
 
+- Agents are told that the chat shows images: saving one as a file and linking or embedding it in a
+  message (`![alt](file.png)`) shows it inline, for `.png`, `.jpg`, `.gif`, `.webp`, `.svg` and
+  `.bmp`. Before, nothing told them, so they described images or pasted SVG source.
 - An Overview window (the dashboard button beside the sidebar's sort menu) shows every workspace
   on every computer in three columns. "Needs you" lists, regardless of initiative, what is waiting
   for you, errored, in merge conflict, failing checks, with changes requested, finished but not
@@ -31,11 +34,6 @@ Upstream Emdash changes are not listed.
   common with an initiative) the completion sound plays at most once every 6 seconds, and the
   attention sound once every 3, instead of once per workspace.
 
-## 0.1.57 — unreleased
-
-- Agents are told that the chat shows images: saving one as a file and linking or embedding it in a
-  message (`![alt](file.png)`) shows it inline, for `.png`, `.jpg`, `.gif`, `.webp`, `.svg` and
-  `.bmp`. Before, nothing told them, so they described images or pasted SVG source.
 
 ## 0.1.56 — unreleased
 
