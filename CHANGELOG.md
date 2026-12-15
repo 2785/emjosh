@@ -14,6 +14,9 @@ Upstream Emdash changes are not listed.
   agent's logo (the default agent's too), the initiative lead crown and alias, account dots, the
   agent status, project, last activity, lines changed, and pull requests with checks and review
   state. Clicking a card opens that workspace in the main window.
+- Looking at a finished workspace clears its "finished, not looked at" marker in every window.
+  Opening it only told the database, so a second window that was already open (the overview)
+  kept showing it as unseen until restarted.
 - An archived workspace receives nothing. Initiative messages (a lead's decision broadcast, the
   user's posts, direct messages) were still pushed into archived members' chats, restarting them;
   they now skip them, and `send_to_workspace`, `update_workspace_settings` and
