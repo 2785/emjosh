@@ -5,6 +5,15 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.58 — unreleased
 
+- An Overview window (the dashboard button beside the sidebar's sort menu) shows every workspace
+  on every computer in three columns. "Needs you" lists, regardless of initiative, what is waiting
+  for you, errored, in merge conflict, failing checks, with changes requested, finished but not
+  looked at, with its review done but the workspace still open, or ready to merge, under a heading
+  for each so a reason isn't repeated on every card. "Initiatives" shows each with its lead and
+  first five workspaces, and "Workspaces" the standalone ones, working first. Cards show the
+  agent's logo (the default agent's too), the initiative lead crown and alias, account dots, the
+  agent status, project, last activity, lines changed, and pull requests with checks and review
+  state. Clicking a card opens that workspace in the main window.
 - Looking at a finished workspace clears its "finished, not looked at" marker in every window.
   Opening it only told the database, so a second window that was already open (the overview)
   kept showing it as unseen until restarted.

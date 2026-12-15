@@ -20,6 +20,7 @@ import {
 import { sshConnections } from '@core/services/app-db/node/schema';
 import { getAppDb } from '@main/db/instance';
 import type { createDesktopWorkspaceRuntimeAcquirer } from '@main/gateway/workspace-runtime';
+import { openOverviewWindow, openTaskInMainWindow } from '@main/host/overview-window';
 import {
   buildRemoteEditorUrl,
   buildRemoteSshCommand,
@@ -281,6 +282,14 @@ class AppService implements Disposable {
 
   minimizeWindow(): void {
     getMainWindow()?.minimize();
+  }
+
+  openOverviewWindow(): void {
+    openOverviewWindow();
+  }
+
+  openTaskInMainWindow(projectId: string, taskId: string): void {
+    openTaskInMainWindow(projectId, taskId);
   }
 
   toggleMaximizeWindow(): void {

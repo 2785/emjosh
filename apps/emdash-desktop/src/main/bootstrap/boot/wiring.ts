@@ -96,6 +96,8 @@ export function createDesktopWireOptions(
       saveTextFile: (input) => appOperations.saveTextFile(input),
       readAudioFileDataUrl: ({ filePath }) => appOperations.readAudioFileDataUrl(filePath),
       minimizeWindow: () => appOperations.minimizeWindow(),
+      openOverviewWindow: () => appOperations.openOverviewWindow(),
+      openTaskInMainWindow: (input) => appOperations.openTaskInMainWindow(input),
       toggleMaximizeWindow: () => appOperations.toggleMaximizeWindow(),
       closeWindow: () => appOperations.closeWindow(),
       isWindowMaximized: () => appOperations.isWindowMaximized(),
