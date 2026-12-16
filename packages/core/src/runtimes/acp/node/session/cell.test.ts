@@ -624,6 +624,18 @@ describe('SessionCell steerOrQueue', () => {
     expect(agent.cancel).not.toHaveBeenCalled();
   });
 
+  it('puts the message into a turn the agent started itself', async () => {
+    const { cell, extMethod } = makeCell('injected');
+    cell.push({ kind: 'message', role: 'assistant', messageId: null, text: 'Checking CI' });
+    expect(cell.sessionState.agentTurnActive).toBe(true);
+
+    const result = await cell.steerOrQueue({ text: 'from the lead' });
+
+    expect(result).toEqual({ success: true, data: { queued: false } });
+    expect(extMethod).toHaveBeenCalledTimes(1);
+    expect(cell.sessionState.queuedPrompts).toEqual([]);
+  });
+
   it('sends the message as a normal prompt when the agent is idle', async () => {
     const { cell, agent } = makeCell('injected');
 

@@ -340,6 +340,9 @@ export async function startWorkspaceControl(
       // otherwise it queues, and queued prompts run as one when the turn ends.
       const sent = await sendAcpConversationPrompt(conversationHost, conversationId, text, 'steer');
       if (!sent.success) log.warn('Initiative message delivery failed', { taskId });
+      else if (sent.data.queued) {
+        log.info('Initiative message queued: the agent did not take steering', { taskId });
+      }
     },
   });
   const deliver = async (message: InitiativeMessage) => {

@@ -367,10 +367,15 @@ export class SessionCell {
     input: PromptInput,
     acceptance?: PromptAcceptance
   ): Promise<Result<SessionPromptResult, AcpSendPromptError>> {
+    // A turn the agent started itself (background work finishing, say) takes steering like a
+    // prompted one.
+    const turnToSteer =
+      this.machine.phase.kind === 'working' ||
+      (this.machine.phase.kind === 'ready' && this.machine.agentTurnActive);
     if (
       this.machine.isForegroundBusy &&
       this.deps.supportsSteering &&
-      this.machine.phase.kind === 'working' &&
+      turnToSteer &&
       (await this.steer(input, acceptance))
     ) {
       return ok({ queued: false });

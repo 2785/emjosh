@@ -5,6 +5,11 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.59 — unreleased
 
+- Messages between workspaces go into the agent's running turn instead of waiting in its queue.
+  Initiative messages already asked for that, but a turn the agent started itself (background work
+  finishing, for example) only queued them; steering now reaches those turns too. `send_to_workspace`
+  and messages from another computer steer by default, as the tool says. When an initiative
+  delivery still has to queue (the agent takes no steering), the log says so.
 - Agents are told how to use a site that needs the user's login (a staging or dev UI): open it in
   the browser tools, and if it shows a login page call `browser_show` and ask the user to sign in
   once; the agent profile keeps the session.
