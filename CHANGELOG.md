@@ -3,6 +3,12 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.59 — unreleased
+
+- Agents are told how to use a site that needs the user's login (a staging or dev UI): open it in
+  the browser tools, and if it shows a login page call `browser_show` and ask the user to sign in
+  once; the agent profile keeps the session.
+
 ## 0.1.58 — unreleased
 
 - Agents are told that the chat shows images: saving one as a file and linking or embedding it in a
