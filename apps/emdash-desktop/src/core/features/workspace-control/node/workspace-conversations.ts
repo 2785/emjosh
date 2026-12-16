@@ -146,7 +146,10 @@ export class WorkspaceConversations {
       conversationId: conversation.id,
       promptId: randomUUID(),
       prompt: { text },
-      placement: input.placement ?? 'auto',
+      // A message between workspaces goes into the running turn when the agent takes it (as the
+      // tools say), rather than waiting behind it.
+      placement:
+        input.placement === undefined || input.placement === 'auto' ? 'steer' : input.placement,
     });
     return { conversationId: conversation.id, sent: true };
   }

@@ -138,6 +138,18 @@ describe('WorkspaceConversations', () => {
     ).rejects.toThrow("isn't an agent chat");
   });
 
+  it('steers a message into a running turn by default, queueing only when asked', async () => {
+    const { conversations, call } = setup();
+    const placements = async (placement?: 'auto' | 'queue') => {
+      call.mockClear();
+      await conversations.send('t1', { message: 'hi', placement });
+      return (call.mock.calls[0]![1] as { placement: string }).placement;
+    };
+    expect(await placements()).toBe('steer');
+    expect(await placements('auto')).toBe('steer');
+    expect(await placements('queue')).toBe('queue');
+  });
+
   it('stops every agent chat of a workspace, or just the one named', async () => {
     const { conversations, call } = setup();
     expect(await conversations.stop('t1')).toEqual({ stopped: ['c1', 'c2'] });
