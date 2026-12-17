@@ -105,7 +105,8 @@ async function bootstrap() {
     createChatView,
     pinTopMode,
   });
-  wireExternalLinkRequests();
+  // Every window hears a link request, so a second window would open the link a second time.
+  if (!IS_OVERVIEW_WINDOW) wireExternalLinkRequests();
 
   // Builds and activates all app-scoped stores (projects, machines, sidebar,
   // updates) before React mounts.
