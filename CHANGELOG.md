@@ -5,6 +5,8 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.59 — unreleased
 
+- Clicking a link no longer opens it twice in the browser while the overview window is open. Every
+  window heard the "open this link" request and acted on it.
 - Messages between workspaces go into the agent's running turn instead of waiting in its queue.
   Initiative messages already asked for that, but a turn the agent started itself (background work
   finishing, for example) only queued them; steering now reaches those turns too. `send_to_workspace`
