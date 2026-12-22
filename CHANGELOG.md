@@ -5,6 +5,11 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.60 — unreleased
 
+- Each workspace's MRs show as icons with their state; hover for the name (`api!12`), click to
+  open it. GitLab MRs behind an SSH host alias are now recognised.
+- The overview can archive or park a workspace whose work has landed, and agents archive their
+  own workspace once they're clearly done.
+- The overview no longer asks about a workspace whose agent is still working on it.
 - A workspace shows every MR its agent opened, including ones in other repositories. It showed
   only the MR for its own branch.
 - An agent posting a message to an archived workspace now gets an error. It was told the message
