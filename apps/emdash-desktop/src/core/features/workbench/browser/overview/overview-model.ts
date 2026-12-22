@@ -67,14 +67,18 @@ export function attentionOf(entry: OverviewEntry): Attention[] {
   if (entry.status === 'error') add('errored', 'Errored', 'red');
   if (entry.status === 'completed') add('finished', 'Finished, not looked at', 'green');
 
+  // An agent still at it, or watching something in the background, has the problems in hand.
+  const busy = entry.status === 'working' || entry.status === 'background';
   const open = entry.prs.filter((pr) => pr.status === 'open');
   for (const pr of open) {
-    if (pr.mergeableStatus === 'CONFLICTING') add('conflicts', 'Merge conflicts', 'red');
-    if (pr.checkSummary === 'FAILURE' || pr.checkSummary === 'ERROR') {
-      add('checks-failing', 'Checks failing', 'red');
-    }
-    if (pr.reviewDecision === 'CHANGES_REQUESTED') {
-      add('changes-requested', 'Changes requested', 'amber');
+    if (!busy) {
+      if (pr.mergeableStatus === 'CONFLICTING') add('conflicts', 'Merge conflicts', 'red');
+      if (pr.checkSummary === 'FAILURE' || pr.checkSummary === 'ERROR') {
+        add('checks-failing', 'Checks failing', 'red');
+      }
+      if (pr.reviewDecision === 'CHANGES_REQUESTED') {
+        add('changes-requested', 'Changes requested', 'amber');
+      }
     }
     if (
       !pr.isDraft &&
@@ -86,6 +90,7 @@ export function attentionOf(entry: OverviewEntry): Attention[] {
     }
   }
   if (
+    !busy &&
     !entry.done &&
     entry.prs.length > 0 &&
     entry.prs.every((pr) => pr.status === 'merged' || pr.status === 'closed') &&
