@@ -1,4 +1,5 @@
 import type { AgentStatus } from '@core/primitives/agents/api';
+import type { PrStateInput } from '@core/services/pull-requests/api/pr-state';
 
 export type MobileTaskEntry = {
   projectId: string;
@@ -9,7 +10,7 @@ export type MobileTaskEntry = {
   /** ISO time of the last real activity, for ordering and "2h ago". */
   activityAt: string | undefined;
   initiativeName: string | null;
-  pullRequest: 'open' | 'draft' | 'merged' | 'closed' | null;
+  pullRequest: (PrStateInput & { url: string; identifier: string | null }) | null;
 };
 
 export type MobileTaskSections = {

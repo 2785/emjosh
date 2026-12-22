@@ -239,10 +239,14 @@ export const SidebarTaskItem = observer(function SidebarTaskItem({
 });
 
 const RenderPrBadge = observer(function RenderPrBadge({ task }: { task: TaskStore }) {
-  const pr = selectCurrentPr(getTaskPrAssociationStore(task).pullRequests);
+  const { pullRequests } = getTaskPrAssociationStore(task);
+  const pr = selectCurrentPr(pullRequests);
   return pr ? (
     <span onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
       <PrBadge variant="compact" pr={pr} hoverDelay={100} />
+      {pullRequests.length > 1 && (
+        <span className="ml-0.5 text-xs text-foreground-passive">+{pullRequests.length - 1}</span>
+      )}
     </span>
   ) : null;
 });

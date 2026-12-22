@@ -15,6 +15,7 @@ import type { TaskStore } from '@core/features/tasks/api/browser/stores/task-sto
 import { taskManagerStoreToken } from '@core/features/tasks/contributions/browser/project-store-tokens';
 import { cn } from '@core/primitives/styling/browser/cn';
 import { registeredTaskData } from '@core/primitives/task-state/browser/task-state';
+import { PrStateChip } from '@root/src/core/services/pull-requests/browser/components/pr-state-chip';
 import { peerHostOf } from '../sidebar/sidebar-store';
 import { SidebarTaskAccountDots } from '../sidebar/task-account-dots';
 import { AgentLogoStrip } from '../sidebar/task-agent-logos';
@@ -60,9 +61,9 @@ function collectEntries(): { entries: OverviewEntry[]; stores: Map<string, TaskS
             identifier: pr.identifier,
             status: pr.status,
             isDraft: pr.isDraft,
-            checks: pr.checkSummary ?? null,
+            checkSummary: pr.checkSummary,
             reviewDecision: pr.reviewDecision,
-            mergeable: pr.mergeableStatus,
+            mergeableStatus: pr.mergeableStatus,
           })
         ),
         lines: data.workspaceGit
@@ -79,28 +80,6 @@ const TONE: Record<Attention['tone'], string> = {
   amber: 'bg-amber-500/15 text-amber-400',
   green: 'bg-emerald-500/15 text-emerald-400',
 };
-
-const CHECKS: Record<string, { mark: string; tone: string }> = {
-  SUCCESS: { mark: '✓', tone: 'text-emerald-400' },
-  FAILURE: { mark: '✗', tone: 'text-red-400' },
-  ERROR: { mark: '✗', tone: 'text-red-400' },
-  PENDING: { mark: '…', tone: 'text-amber-400' },
-  EXPECTED: { mark: '…', tone: 'text-foreground-passive' },
-};
-
-function PullRequestChip({ pr }: { pr: OverviewPullRequest }) {
-  const checks = pr.checks ? CHECKS[pr.checks] : undefined;
-  return (
-    <span className="inline-flex items-center gap-1 text-xs text-foreground-muted">
-      <span className="font-medium">{pr.identifier ?? 'PR'}</span>
-      <span>{pr.isDraft && pr.status === 'open' ? 'draft' : pr.status}</span>
-      {pr.status === 'open' && checks && <span className={checks.tone}>{checks.mark}</span>}
-      {pr.status === 'open' && pr.reviewDecision === 'APPROVED' && (
-        <span className="text-emerald-400">approved</span>
-      )}
-    </span>
-  );
-}
 
 type CardContext = {
   stores: Map<string, TaskStore>;
@@ -174,9 +153,9 @@ function Card({
         </span>
       )}
       {entry.prs.length > 0 && (
-        <span className="flex flex-wrap gap-x-3">
+        <span className="flex flex-wrap gap-1">
           {entry.prs.map((pr) => (
-            <PullRequestChip key={pr.url} pr={pr} />
+            <PrStateChip key={pr.url} pr={pr} opensOnClick />
           ))}
         </span>
       )}
