@@ -389,6 +389,22 @@ describe('WorkspaceControlService', () => {
       ).rejects.toThrow('goal');
       expect(initiatives.create).not.toHaveBeenCalled();
     });
+
+    it('refuses a message to an archived or unknown workspace', async () => {
+      const { service, initiatives } = withInitiatives([
+        workspace({ id: 'self' }),
+        workspace({ id: 'old', name: 'Old', archived: true }),
+      ]);
+      const post = (toWorkspaceId: string) =>
+        service.postMessage(
+          { conversationId: 'conv-self' },
+          { initiativeId: 'i1', toWorkspaceId, text: 'hi' }
+        );
+
+      await expect(post('old')).rejects.toThrow('archived');
+      await expect(post('nope')).rejects.toThrow('was not found');
+      expect(initiatives.post).not.toHaveBeenCalled();
+    });
   });
 
   describe('workspace chats', () => {
