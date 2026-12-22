@@ -3,6 +3,11 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.60 — unreleased
+
+- An agent posting a message to an archived workspace now gets an error. It was told the message
+  was sent, but nothing received it.
+
 ## 0.1.59 — unreleased
 
 - The web app (PWA) loads far less. It downloaded the whole agent-session list once per

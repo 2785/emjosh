@@ -1398,6 +1398,10 @@ export class WorkspaceControlService {
     }
   ): Promise<InitiativeMessage> {
     const { initiativeId, taskId } = await this.messagingScope(caller, input.initiativeId);
+    // Delivery skips archived workspaces silently, so refuse here to tell the sender.
+    if (input.toWorkspaceId) {
+      this.assertNotArchived(await this.requireWorkspace(input.toWorkspaceId));
+    }
     return this.requireInitiatives().post({
       initiativeId,
       fromTaskId: taskId,
