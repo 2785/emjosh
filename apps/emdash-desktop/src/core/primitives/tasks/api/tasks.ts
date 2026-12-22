@@ -70,6 +70,8 @@ export type Task = {
   archivedAt?: string;
   lastInteractedAt?: string;
   linkedIssue?: LinkedIssue;
+  /** MRs the workspace's agent opened; see the tasks table. */
+  linkedPullRequestUrls?: string[];
   isPinned: boolean;
   prs: PullRequest[];
   conversations: Record<string, number>;

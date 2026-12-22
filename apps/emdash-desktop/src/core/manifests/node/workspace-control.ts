@@ -34,6 +34,7 @@ import {
   validateAgentOptions,
 } from '@core/features/workspace-control/node/agent-options';
 import { AppApi, appApiCatalog, type AppWire } from '@core/features/workspace-control/node/app-api';
+import { recordCreatedPullRequests } from '@core/features/workspace-control/node/created-pull-requests';
 import { lastAssistantMessage } from '@core/features/workspace-control/node/last-message';
 import {
   startControlMcpEndpoint,
@@ -1021,12 +1022,45 @@ export async function startWorkspaceControl(
   };
   const stopArchiveHook = taskService.on('task:archived', dropDependencies);
   const stopDeleteHook = taskService.on('task:deleted', dropDependencies);
+  // MRs an agent opens in other repositories or branches, which its checkout doesn't reveal.
+  function recordPullRequests(taskId?: string) {
+    const historyDir = extras.transcripts?.acpHistory;
+    if (!historyDir) return;
+    db.select({ id: conversations.id, taskId: conversations.taskId })
+      .from(conversations)
+      .innerJoin(tasks, eq(tasks.id, conversations.taskId))
+      .where(
+        and(
+          eq(conversations.type, 'acp'),
+          isNull(tasks.archivedAt),
+          isNull(tasks.deletedAt),
+          taskId ? eq(tasks.id, taskId) : undefined
+        )
+      )
+      .then((chats) =>
+        recordCreatedPullRequests(chats, {
+          historyDir,
+          link: (id, urls) => taskService.linkPullRequests(id, urls),
+          async fetch({ repositoryUrl, number }) {
+            await extras.pullRequests.registerRepository({ repositoryUrl });
+            await extras.pullRequests.refreshPullRequest({
+              repositoryUrl,
+              number,
+              policy: 'force',
+            });
+          },
+        })
+      )
+      .catch((error: unknown) => log.warn('Linking created pull requests failed', { error }));
+  }
+  recordPullRequests();
   const stopStatusChecks = extras.onAgentEvent?.((event) => {
     if (event.type === 'error') service.cancelSelfArchive(event.taskId);
     if (event.type !== 'stop') return;
     checkDependencies();
     // The wait lets the final message arrive and a queued follow-up start.
     setTimeout(() => {
+      recordPullRequests(event.taskId);
       service
         .finishSelfArchive(event.taskId, event.conversationId)
         .catch((error: unknown) => log.warn('Workspace self-archive failed', { error }));

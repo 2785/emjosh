@@ -5,6 +5,8 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.60 — unreleased
 
+- A workspace shows every MR its agent opened, including ones in other repositories. It showed
+  only the MR for its own branch.
 - An agent posting a message to an archived workspace now gets an error. It was told the message
   was sent, but nothing received it.
 

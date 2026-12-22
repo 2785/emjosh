@@ -162,6 +162,8 @@ export const tasks = sqliteTable(
     sourceBranch: text('source_branch').$type<StoredBranch>(), // @deprecated — moved to workspaces.config (git.fromBranch)
     taskBranch: text('task_branch'), // @deprecated — use workspaces.config for provisioned branch identity
     linkedIssue: versionedJsonColumn(linkedIssue)('linked_issue'),
+    /** MRs the workspace's agent opened, which may be in other repositories or branches. */
+    linkedPullRequestUrls: text('linked_pull_request_urls', { mode: 'json' }).$type<string[]>(),
     archivedAt: text('archived_at'), // null = active, timestamp = archived
     createdAt: text('created_at')
       .notNull()

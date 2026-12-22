@@ -11,10 +11,10 @@ import { PeerBadge } from '@core/features/peers/contributions/browser/peer-badge
 import { getProjectManagerStore } from '@core/features/projects/api/browser/stores/project-selectors';
 import { asAvailableProject } from '@core/features/projects/api/browser/stores/project-selectors';
 import { getTaskPrAssociationStore } from '@core/features/source-control/api/browser/stores/task-source-control-selectors';
-import { getTaskManagerStore } from '@core/features/tasks/api/browser/task-state/task-selectors';
 import type { TaskStore } from '@core/features/tasks/api/browser/stores/task-store';
-import { overviewParkedMemento } from '@core/features/workbench/contributions/mementos';
+import { getTaskManagerStore } from '@core/features/tasks/api/browser/task-state/task-selectors';
 import { taskManagerStoreToken } from '@core/features/tasks/contributions/browser/project-store-tokens';
+import { overviewParkedMemento } from '@core/features/workbench/contributions/mementos';
 import { useMemento } from '@core/primitives/mementos/react';
 import { cn } from '@core/primitives/styling/browser/cn';
 import { registeredTaskData } from '@core/primitives/task-state/browser/task-state';
@@ -58,7 +58,7 @@ function collectEntries(): { entries: OverviewEntry[]; stores: Map<string, TaskS
         lastActivityAt: data.lastInteractedAt ?? data.updatedAt,
         initiativeId: data.initiativeId,
         done: data.status === 'done',
-        prs: getTaskPrAssociationStore(task).pullRequests.map(
+        prs: getTaskPrAssociationStore(task).allPullRequests.map(
           (pr): OverviewPullRequest => ({
             url: pr.url,
             identifier: pr.identifier,
