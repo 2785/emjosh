@@ -113,9 +113,17 @@ export class PeerSources {
             source.controller.resolveLive(PROJECT_LIST_TOPIC)!.snapshot(),
             PROJECT_LIST_TIMEOUT_MS
           );
-          this.ownership.learn(source.host, snapshot.data);
           const data = fromPeer(snapshot.data, source.host) as { projects?: Project[] };
-          this.projectCache.set(source.host, data.projects ?? []);
+          // A computer paired back with this one lists its peers' projects too, this computer's
+          // among them. Those are dropped before anything is learned from the list.
+          const own = (data.projects ?? []).filter(
+            (project) =>
+              project.type !== 'ssh' ||
+              !project.connectionId.startsWith('peer-') ||
+              project.connectionId === source.host
+          );
+          this.ownership.learn(source.host, own);
+          this.projectCache.set(source.host, own);
         } catch (error) {
           this.log.warn('Could not read a paired computer’s projects', {
             host: source.host,

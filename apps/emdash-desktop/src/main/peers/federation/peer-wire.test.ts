@@ -21,6 +21,7 @@ import { federate, createPeerOwnership } from './federated-controller';
 import { PeerSources } from './peer-sources';
 
 const PROJECT = '11111111-1111-4111-8111-111111111111';
+const REFLECTED = '22222222-2222-4222-8222-222222222222';
 
 describe('another computer over its real wire socket', () => {
   let dir: string;
@@ -70,6 +71,18 @@ describe('another computer over its real wire socket', () => {
               timestamp: 1,
               data: {
                 projects: [
+                  // This computer's own project, reflected back by a computer paired with it.
+                  {
+                    type: 'ssh',
+                    connectionId: 'peer-me',
+                    id: REFLECTED,
+                    name: 'mine',
+                    path: '/Users/me/mine',
+                    baseRef: null,
+                    repositoryWorkspaceId: null,
+                    createdAt: 'a',
+                    updatedAt: 'b',
+                  },
                   {
                     type: 'local',
                     id: PROJECT,
@@ -118,8 +131,10 @@ describe('another computer over its real wire socket', () => {
     uploaded.length = 0;
   });
 
-  it('reads its projects as projects on its host', async () => {
-    expect(await sources.projects()).toMatchObject([
+  it('reads its own projects as projects on its host, not the ones it has from elsewhere', async () => {
+    const projects = await sources.projects();
+    expect(projects).toHaveLength(1);
+    expect(projects).toMatchObject([
       { type: 'ssh', connectionId: 'peer-abc', id: PROJECT, path: '/Users/studio/emdash' },
     ]);
   });

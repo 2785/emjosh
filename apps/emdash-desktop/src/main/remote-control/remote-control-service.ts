@@ -1,9 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { access } from 'node:fs/promises';
 import { promisify } from 'node:util';
-import type { Unsubscribe } from '@emdash/shared';
 import type { Logger } from '@emdash/shared/logger';
-import type { WireTransport } from '@emdash/wire/rpc';
 import type { WorkspaceControlService } from '@core/features/workspace-control/node/workspace-control-service';
 import type { NotificationSink } from '@core/services/notifications/api/ports';
 import type { TransferPolicy } from './peer-files';
@@ -11,6 +9,7 @@ import {
   startRemoteControlServer,
   type PeerApi,
   type RemoteControlServer,
+  type RemoteControlServerOptions,
 } from './remote-control-server';
 import type { RemoteControlStore } from './remote-control-store';
 import { sendWebPush } from './web-push';
@@ -55,7 +54,7 @@ export type RemoteControlServiceDeps = {
   rendererRoot: string;
   iconFile: string;
   productName: string;
-  serveWire(transport: WireTransport): Unsubscribe;
+  serveWire: RemoteControlServerOptions['serveWire'];
   /** This computer's name as its owner knows it. */
   computerName(): Promise<string>;
   version: string;

@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import type { Unsubscribe } from '@emdash/shared';
 import { socketTransport, type SocketLike, type WireTransport } from '@emdash/wire/rpc';
 import { WebSocketServer } from 'ws';
+import { createCompressor } from './compression';
 import { fileSize, PeerFileError, type TransferPolicy } from './peer-files';
 import type { RemoteControlStore, RemoteDevice } from './remote-control-store';
 import {
@@ -75,8 +76,11 @@ export type RemoteControlServerOptions = {
   productName: string;
   store: RemoteControlStore;
   peer?: PeerApi;
-  /** Serves the desktop wire over a transport, as the window's port is served. */
-  serveWire(transport: WireTransport): Unsubscribe;
+  /**
+   * Serves the desktop wire over a transport. A `browser` (this computer's user in the web app)
+   * gets what the window gets; another `computer` gets only what is this computer's own.
+   */
+  serveWire(transport: WireTransport, client: 'browser' | 'computer'): Unsubscribe;
   onError?(error: unknown): void;
 };
 
@@ -94,7 +98,13 @@ export async function startRemoteControlServer(
   options: RemoteControlServerOptions
 ): Promise<RemoteControlServer> {
   const root = normalize(options.rendererRoot);
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 });
+  // The wire is JSON with much repetition: compressed it is a fraction of the size on a phone.
+  const sockets = new WebSocketServer({
+    noServer: true,
+    maxPayload: 32 * 1024 * 1024,
+    perMessageDeflate: { threshold: 1024 },
+  });
+  const compress = createCompressor();
   const connections = new Set<() => void>();
 
   const server: Server = createServer((request, response) => {
@@ -282,10 +292,10 @@ export async function startRemoteControlServer(
       // Keeps the cookie a year past the last visit, and brings older cookies to its current form.
       response.setHeader('Set-Cookie', deviceCookie(cookie(request, DEVICE_COOKIE)!));
     }
-    return serveRenderer(path, response);
+    return serveRenderer(path, request, response);
   }
 
-  async function serveRenderer(path: string, response: ServerResponse) {
+  async function serveRenderer(path: string, request: IncomingMessage, response: ServerResponse) {
     const relative = decodeURIComponent(path).replace(/^\/+/, '') || 'index.html';
     let file = normalize(join(root, relative));
     if (!file.startsWith(root + sep)) return send(response, 403, 'text/plain', 'Forbidden');
@@ -298,6 +308,12 @@ export async function startRemoteControlServer(
       body = await readFile(file);
     }
     const type = CONTENT_TYPES[extname(file)] ?? 'application/octet-stream';
+    const reply = async (content: Buffer, cache: string, cacheKey?: string) => {
+      const encoded = await compress(content, type, request.headers['accept-encoding'], cacheKey);
+      response.setHeader('Vary', 'Accept-Encoding');
+      if (encoded) response.setHeader('Content-Encoding', encoded.encoding);
+      send(response, 200, type, encoded?.body ?? content, cache);
+    };
     if (file.endsWith('index.html')) {
       const html = body
         .toString('utf8')
@@ -307,13 +323,12 @@ export async function startRemoteControlServer(
           /<meta name="viewport"[^>]*>/,
           '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">'
         );
-      return send(response, 200, type, html, 'no-cache');
+      return reply(Buffer.from(html), 'no-cache');
     }
     // Hashed bundle files never change; everything else revalidates.
-    const cache = relative.startsWith('assets/')
-      ? 'public, max-age=31536000, immutable'
-      : 'no-cache';
-    return send(response, 200, type, body, cache);
+    const hashed = relative.startsWith('assets/');
+    const cache = hashed ? 'public, max-age=31536000, immutable' : 'no-cache';
+    return reply(body, cache, hashed ? file : undefined);
   }
 
   server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -327,7 +342,11 @@ export async function startRemoteControlServer(
         return;
       }
       sockets.handleUpgrade(request, socket, head, (ws) => {
-        const stop = options.serveWire(socketTransport(ws as unknown as SocketLike));
+        // Computers authenticate with a bearer token, browsers with the device cookie.
+        const stop = options.serveWire(
+          socketTransport(ws as unknown as SocketLike),
+          bearer(request) ? 'computer' : 'browser'
+        );
         const end = () => {
           connections.delete(end);
           stop();

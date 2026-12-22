@@ -52,10 +52,12 @@ export function registerDesktopWireControllers(bundle: ControllersBundle): void 
   resolveControllers?.(bundle.controllers);
 }
 
-/**
- * Serves the desktop wire over another transport (the remote control web app's WebSocket),
- * routed exactly like the window's port.
- */
+/** Serves the desktop wire as the window gets it, paired computers' projects included. */
+export function serveFederatedWire(transport: WireTransport): Unsubscribe {
+  return serve(transport, routingController);
+}
+
+/** Serves only this computer's own desktop wire. */
 export function serveDesktopWire(transport: WireTransport): Unsubscribe {
   return serve(transport, localController);
 }

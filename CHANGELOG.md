@@ -5,6 +5,11 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.59 — unreleased
 
+- The web app (PWA) loads far less. It downloaded the whole agent-session list once per
+  workspace (tens of MB); it now subscribes once per host. The app's files and the connection are
+  compressed.
+- On a computer with another paired, the web app now loads that computer's conversations too, and
+  two computers paired with each other no longer list each other's copies of their own projects.
 - Clicking a link no longer opens it twice in the browser while the overview window is open. Every
   window heard the "open this link" request and acted on it.
 - Messages between workspaces go into the agent's running turn instead of waiting in its queue.
