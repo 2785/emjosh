@@ -90,7 +90,9 @@ function visibleTasks(): MobileTaskEntry[] {
     for (const task of getTaskManagerStore(project.id)?.tasks.values() ?? []) {
       const data = registeredTaskData(task);
       if (task.data.type === 'automation-run' || (data && data.archivedAt)) continue;
-      const pr = data ? selectCurrentPr(getTaskPrAssociationStore(task).pullRequests) : undefined;
+      const pr = data
+        ? selectCurrentPr([...getTaskPrAssociationStore(task).allPullRequests])
+        : undefined;
       entries.push({
         projectId: project.id,
         projectName: project.name ?? 'Project',

@@ -67,7 +67,8 @@ function createAppDb(): {
       automation_run_id TEXT,
       deleted_at TEXT,
       initiative_id TEXT,
-      initiative_label TEXT
+      initiative_label TEXT,
+      linked_pull_request_urls TEXT
     );
 
     CREATE TABLE workspaces (

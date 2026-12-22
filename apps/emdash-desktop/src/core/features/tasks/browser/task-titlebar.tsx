@@ -294,7 +294,7 @@ const ActiveTaskTitlebar = observer(function ActiveTaskTitlebar({
             </Popover.Content>
           </Popover.Root>
           {taskPayload.linkedIssue ? <LinkedIssueBadge issue={taskPayload.linkedIssue} /> : null}
-          {getTaskPrAssociationStore(taskStore).pullRequests.map((pr) => (
+          {getTaskPrAssociationStore(taskStore).allPullRequests.map((pr) => (
             <PrIcon key={pr.url} pr={pr} />
           ))}
           {taskPayload.type === 'task' && (

@@ -24,6 +24,7 @@ export function mapTaskRowToTask(
     name: row.name,
     status: row.status as TaskLifecycleStatus,
     linkedIssue: row.linkedIssue ?? undefined,
+    linkedPullRequestUrls: row.linkedPullRequestUrls ?? undefined,
     archivedAt: row.archivedAt ?? undefined,
     lastInteractedAt: row.lastInteractedAt ?? undefined,
     createdAt: row.createdAt,

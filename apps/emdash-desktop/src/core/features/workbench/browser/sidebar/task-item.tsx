@@ -238,7 +238,9 @@ export const SidebarTaskItem = observer(function SidebarTaskItem({
 });
 
 const RenderPrBadge = observer(function RenderPrBadge({ task }: { task: TaskStore }) {
-  return getTaskPrAssociationStore(task).pullRequests.map((pr) => <PrIcon key={pr.url} pr={pr} />);
+  return getTaskPrAssociationStore(task).allPullRequests.map((pr) => (
+    <PrIcon key={pr.url} pr={pr} />
+  ));
 });
 
 /** Asks for a task's label in its initiative; an empty answer clears it. */

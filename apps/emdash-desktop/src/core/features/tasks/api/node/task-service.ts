@@ -618,6 +618,21 @@ export class TaskService implements Hookable<TaskLifecycleHooks> {
     if (task) this._hooks.callHookBackground('task:updated', task);
   }
 
+  /** Records MRs the task's agent opened. Returns the ones that are new. */
+  async linkPullRequests(taskId: string, urls: readonly string[]): Promise<string[]> {
+    const [row] = await this.dependencies.db.select().from(tasks).where(eq(tasks.id, taskId));
+    if (!row) return [];
+    const known = row.linkedPullRequestUrls ?? [];
+    const added = [...new Set(urls)].filter((url) => !known.includes(url));
+    if (added.length === 0) return [];
+    await this.dependencies.db
+      .update(tasks)
+      .set({ linkedPullRequestUrls: [...known, ...added] })
+      .where(eq(tasks.id, taskId));
+    appDbPokes.tasks.poke({ projectId: row.projectId, taskId });
+    return added;
+  }
+
   async convertAutomationTask(taskId: string): Promise<Task | null> {
     const [row] = await this.dependencies.db
       .update(tasks)

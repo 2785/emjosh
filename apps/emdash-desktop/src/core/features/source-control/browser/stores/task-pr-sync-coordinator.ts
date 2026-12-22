@@ -20,6 +20,8 @@ import { derivePrCheckoutDrift, type PrDriftObservedFacts } from './derive-pr-ch
 export class TaskPrSyncCoordinator {
   private readonly scope = createScope({ label: 'task-pr-sync-coordinator' });
   private syncScope: Scope | null = null;
+  /** Repositories of linked MRs, watched so their state stays current. */
+  private readonly linkedRepositories = new Set<string>();
   private syncRemotePromise: Promise<RemoteModel<typeof pullRequestsContract.syncState>> | null =
     null;
   private generation = 0;
@@ -58,6 +60,7 @@ export class TaskPrSyncCoordinator {
             observed?.prBreadcrumb ?? '',
             observed?.upstream?.mergeRef ?? '',
             observed?.upstream?.remoteUrl ?? '',
+            ...linkedUrls(store),
             observed?.headOid ?? '',
             observed?.ahead ?? '',
             observed?.behind ?? '',
@@ -115,6 +118,7 @@ export class TaskPrSyncCoordinator {
    */
   private async reloadTask(store: TaskStore): Promise<void> {
     if (!isRegistered(store)) return;
+    void this.reloadLinked(store);
     const reloadGeneration = (this.reloadGenerations.get(store) ?? 0) + 1;
     this.reloadGenerations.set(store, reloadGeneration);
     const repositoryUrl = this.repository.pullRequestRepositoryUrl;
@@ -156,6 +160,45 @@ export class TaskPrSyncCoordinator {
     association.setAssociation(prs, drift);
   }
 
+  /** MRs recorded for the task, wherever they are; see Task.linkedPullRequestUrls. */
+  private async reloadLinked(store: TaskStore): Promise<void> {
+    const urls = linkedUrls(store);
+    if (urls.length === 0) return;
+    try {
+      const client = await getPullRequestsRuntimeClient();
+      const prs: Task['prs'] = [];
+      for (const url of urls) {
+        const repositoryUrl = url.replace(/\/(-\/merge_requests|pull)\/\d+$/, '');
+        void this.watchLinkedSync(repositoryUrl);
+        const pr = await cacheLookups(client, repositoryUrl).byUrl(url);
+        if (pr) prs.push(pr);
+      }
+      if (isRegistered(store)) getTaskPrAssociationStore(store).setLinked(prs);
+    } catch {
+      // The next sync re-reads.
+    }
+  }
+
+  private async watchLinkedSync(repositoryUrl: string): Promise<void> {
+    if (this.linkedRepositories.has(repositoryUrl)) return;
+    this.linkedRepositories.add(repositoryUrl);
+    const syncRemote = await this.getSyncRemote();
+    const scope = this.scope.child(`linked-sync:${repositoryUrl}`);
+    let previousRevision: number | undefined;
+    observe(
+      syncRemote({ repositoryUrl }).states.state,
+      (state) => {
+        const revision = state.value?.revision;
+        if (revision === undefined || revision === previousRevision) return;
+        previousRevision = revision;
+        for (const store of this.tasks.tasks.values()) {
+          if (isRegistered(store)) void this.reloadLinked(store);
+        }
+      },
+      { scope }
+    );
+  }
+
   private async watchSync(repositoryUrl: string | null): Promise<void> {
     const generation = ++this.generation;
     void this.syncScope?.dispose();
@@ -193,6 +236,10 @@ export class TaskPrSyncCoordinator {
     );
     return this.syncRemotePromise;
   }
+}
+
+function linkedUrls(store: TaskStore): readonly string[] {
+  return (store.data as Task).linkedPullRequestUrls ?? [];
 }
 
 function getTaskGitCheckoutStore(store: TaskStore) {

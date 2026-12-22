@@ -17,13 +17,18 @@ export type TaskPrAssociationState =
 export class TaskPrAssociationStore {
   private _state: TaskPrAssociationState = { kind: 'unknown' };
   private _checkoutDrift: PrCheckoutDrift = { kind: 'unknown' };
+  private _linked: readonly PullRequest[] = [];
 
   constructor(private readonly clock: Clock = systemClock) {
-    makeAutoObservable<TaskPrAssociationStore, '_state' | '_checkoutDrift' | 'clock'>(this, {
-      _state: observable.ref,
-      _checkoutDrift: observable.ref,
-      clock: false,
-    });
+    makeAutoObservable<TaskPrAssociationStore, '_state' | '_checkoutDrift' | '_linked' | 'clock'>(
+      this,
+      {
+        _state: observable.ref,
+        _checkoutDrift: observable.ref,
+        _linked: observable.ref,
+        clock: false,
+      }
+    );
   }
 
   get state(): TaskPrAssociationState {
@@ -32,6 +37,17 @@ export class TaskPrAssociationStore {
 
   get pullRequests(): readonly PullRequest[] {
     return this._state.kind === 'associated' ? this._state.pullRequests : [];
+  }
+
+  /** The checkout's MRs plus the ones the task's agent opened elsewhere. */
+  get allPullRequests(): readonly PullRequest[] {
+    const own = this.pullRequests;
+    const urls = new Set(own.map((pr) => pr.url));
+    return [...own, ...this._linked.filter((pr) => !urls.has(pr.url))];
+  }
+
+  setLinked(pullRequests: readonly PullRequest[]): void {
+    if (!isDeepEqual(this._linked, pullRequests)) this._linked = [...pullRequests];
   }
 
   get checkoutDrift(): PrCheckoutDrift {

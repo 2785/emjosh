@@ -1,0 +1,1 @@
+ALTER TABLE `tasks` ADD `linked_pull_request_urls` text;
