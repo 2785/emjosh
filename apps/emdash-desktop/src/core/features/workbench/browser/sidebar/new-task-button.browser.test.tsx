@@ -13,7 +13,7 @@ const projects = vi.hoisted(() => [
 ]);
 
 vi.mock('@core/features/workbench/contributions/browser/app-stores', () => ({
-  getSidebarStore: () => ({ orderedProjects: projects }),
+  getSidebarStore: () => ({ allOrderedProjects: projects }),
 }));
 
 vi.mock('@core/features/projects/api/browser/stores/project', () => ({

@@ -263,11 +263,7 @@ describe('open-file command contract', () => {
       {
         classifyLink: (href) =>
           href.startsWith('emjosh://workspace/')
-            ? {
-                kind: 'workspace',
-                workspaceId: href.slice('emjosh://workspace/'.length),
-                tooltip: 'Fix login · proj',
-              }
+            ? { kind: 'workspace', workspaceId: href.slice('emjosh://workspace/'.length), tooltip: 'Fix login · proj' }
             : { kind: 'external' },
         onOpenWorkspace,
       }

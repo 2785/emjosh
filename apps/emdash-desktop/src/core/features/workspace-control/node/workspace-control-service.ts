@@ -271,6 +271,8 @@ export type WorkspaceControlDeps = {
   reviewsForBranch?(projectId: string, branch: string): Promise<ControlReview[]>;
   pullRequestForBranch(projectId: string, branch: string): Promise<ControlPullRequest | null>;
   /** `options`: the conversation's own session settings, such as its permission mode. */
+  /** Whether the user pinned the workspace. */
+  isPinned?(taskId: string): Promise<boolean>;
   callerContext(conversationId: string): Promise<{
     taskId: string;
     provider: string;
@@ -1049,6 +1051,52 @@ export class WorkspaceControlService {
     }
     if (archived.length > 0) this.deps.onArchived?.(caller, archived);
     return { archived: archived.map((workspace) => workspace.id), skipped };
+  }
+
+  /** Workspaces whose agent asked to be archived once its current turn is over. */
+  private readonly selfArchiving = new Map<string, ControlCaller>();
+
+  /** Archives the caller's own workspace when its turn ends; see {@link finishSelfArchive}. */
+  async requestSelfArchive(caller: ControlCaller): Promise<{ archivesWhenThisTurnEnds: true }> {
+    const workspace = await this.currentWorkspace(caller);
+    if (!workspace) throw new Error('This agent is not running in an Emjosh workspace.');
+    if (await this.deps.isPinned?.(workspace.id)) {
+      throw new Error('The user pinned this workspace, so it stays until they archive it.');
+    }
+    if (workspace.isLead) {
+      const members = await this.deps.listWorkspaces({ includeArchived: false });
+      if (
+        members.some((m) => m.id !== workspace.id && m.initiativeId === workspace.initiativeId)
+      ) {
+        throw new Error('This workspace leads an initiative that still has open workspaces.');
+      }
+    }
+    this.selfArchiving.set(workspace.id, caller);
+    return { archivesWhenThisTurnEnds: true };
+  }
+
+  /** Forgets a request to be archived, e.g. when the turn failed. */
+  cancelSelfArchive(taskId: string): void {
+    this.selfArchiving.delete(taskId);
+  }
+
+  /**
+   * Archives a workspace that asked to be, shortly after its turn ended. A request is dropped if
+   * the agent is busy or waiting again by then: something followed up.
+   */
+  async finishSelfArchive(taskId: string): Promise<boolean> {
+    const caller = this.selfArchiving.get(taskId);
+    if (!caller) return false;
+    this.selfArchiving.delete(taskId);
+    const workspace = (await this.deps.listWorkspaces({ includeArchived: false })).find(
+      (w) => w.id === taskId
+    );
+    if (!workspace || ['working', 'background', 'awaiting-input'].includes(workspace.agentStatus!)) {
+      return false;
+    }
+    await this.deps.archiveWorkspace(workspace.projectId, taskId);
+    this.deps.onArchived?.(caller, [{ id: taskId, name: workspace.name }]);
+    return true;
   }
 
   /** Brings archived workspaces back. */

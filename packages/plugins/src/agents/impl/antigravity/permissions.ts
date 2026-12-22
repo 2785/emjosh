@@ -5,7 +5,7 @@ import type {
   SessionConfigOption,
 } from '@agentclientprotocol/sdk';
 import type { AcpAgentApi } from '@emdash/core/services/agent-plugins/api/plugins';
-import { override } from './override';
+import { override } from '../../helpers/override';
 
 /** Mode added to agy's `mode` option: agy runs in `auto` and every permission request is approved. */
 export const BYPASS_MODE = 'bypass';

@@ -1,6 +1,6 @@
 import type { PromptRequest, PromptResponse } from '@agentclientprotocol/sdk';
 import type { AcpAgentApi } from '@emdash/core/services/agent-plugins/api/plugins';
-import { override } from './override';
+import { override } from '../../helpers/override';
 
 /**
  * agy steers its running turn when a second `session/prompt` arrives on the same session: it

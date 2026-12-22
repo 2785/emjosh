@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { prState, type PrStateInput } from './pr-state';
+import { prName, prState, type PrStateInput } from './pr-state';
 
 const pr = (over: Partial<PrStateInput> = {}): PrStateInput => ({
   status: 'open',
@@ -27,5 +27,16 @@ describe('prState', () => {
   it('ignores checks and drafts once merged or closed', () => {
     expect(prState(pr({ status: 'merged', checkSummary: 'FAILURE' })).label).toBe('Merged');
     expect(prState(pr({ status: 'closed', isDraft: true })).label).toBe('Closed');
+  });
+});
+
+describe('prName', () => {
+  it('names the repository and number the way the forge writes them', () => {
+    expect(
+      prName({ url: 'https://gitlab.com/g/sub/mainapi/-/merge_requests/12', identifier: '!12' })
+    ).toBe('mainapi!12');
+    expect(prName({ url: 'https://github.com/o/emjosh/pull/7', identifier: '#7' })).toBe(
+      'emjosh#7'
+    );
   });
 });

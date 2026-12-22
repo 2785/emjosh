@@ -62,6 +62,10 @@ describe('attention', () => {
     const merged = [pr({ status: 'merged' })];
     expect(attentionOf(entry('a', { prs: merged })).map((a) => a.kind)).toEqual(['review-done']);
     expect(attentionOf(entry('a', { prs: merged, done: true }))).toEqual([]);
+    const parkedPrs = merged.map((request) => request.url);
+    expect(attentionOf(entry('a', { prs: merged, parkedPrs }))).toEqual([]);
+    const later = pr({ status: 'merged', url: 'https://example.test/pr/2' });
+    expect(attentionOf(entry('a', { prs: [...merged, later], parkedPrs }))).toHaveLength(1);
   });
 
   it('has nothing to say about a quiet workspace', () => {

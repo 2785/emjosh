@@ -163,6 +163,7 @@ describe('control MCP endpoint', () => {
       'app_api_describe',
       'app_api_list',
       'app_api_read',
+      'archive_this_workspace',
       'archive_workspaces',
       'browser_click',
       'browser_close',

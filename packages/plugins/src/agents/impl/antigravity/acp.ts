@@ -1,7 +1,7 @@
 import type { Client, SessionNotification } from '@agentclientprotocol/sdk';
 import type { AcpAgentApi, IAcpBehavior } from '@emdash/core/services/agent-plugins/api/plugins';
 import { connectStdioAcp } from '../../helpers/acp-stdio';
-import { override } from './override';
+import { override } from '../../helpers/override';
 import { withPermissionModes } from './permissions';
 import { withSteering } from './steering';
 

@@ -74,6 +74,25 @@ describe('WorkspaceControlService', () => {
     ]);
   });
 
+  it('archives a workspace that asked to be, once its turn ends and nothing followed up', async () => {
+    const self = { id: 'self', agentStatus: 'working' as string | null };
+    const rows = [workspace(self)];
+    const { service, deps } = setup(rows);
+    const caller = { conversationId: 'conv-self' };
+
+    expect(await service.finishSelfArchive('self')).toBe(false);
+    await service.requestSelfArchive(caller);
+    rows[0]!.agentStatus = 'working';
+    expect(await service.finishSelfArchive('self')).toBe(false);
+    rows[0]!.agentStatus = 'completed';
+    // The follow-up dropped the request: the next turn's end doesn't archive.
+    expect(await service.finishSelfArchive('self')).toBe(false);
+
+    await service.requestSelfArchive(caller);
+    expect(await service.finishSelfArchive('self')).toBe(true);
+    expect(deps.archiveWorkspace).toHaveBeenCalledExactlyOnceWith('p1', 'self');
+  });
+
   it('archives requested workspaces but never the caller, missing, or already archived ones', async () => {
     const { service, deps } = setup([
       workspace({ id: 'self', name: 'me' }),

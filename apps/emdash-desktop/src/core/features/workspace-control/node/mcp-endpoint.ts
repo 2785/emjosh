@@ -24,6 +24,7 @@ export type ControlEndpointInfo = { url: string; token: string; instructions: st
 export const CONTROL_MCP_INSTRUCTIONS = `You are running in an Emjosh workspace: a branch and worktree of one repository with its own agent chat. These tools manage workspaces and initiatives (groups of workspaces across repositories working towards one goal). Use them as described below without waiting to be asked.
 
 - Name your workspace once, first. New workspaces get placeholder names such as "dull-geese-try". As soon as you understand the task, before starting the work, call rename_workspace with a short name for it in plain words, the way you would title the work (for example "Remove sandbox access expiry"), not a branch-style slug. Later messages are almost always follow-ups to that work (corrections, details, related questions), so keep the name; rename again only if the user asks, or the conversation has pivoted to something with nothing in common with what the workspace started as.
+- Archive yourself when clearly done; you can, and should. Once what was asked is fully delivered (its merge requests merged, nothing waiting on the user or on you, no follow-up outstanding), say so in your final message and call archive_this_workspace: the workspace archives after that turn and can be restored. In an initiative, post your done message to the lead first. When in doubt, stay open: work that is unmerged or unreviewed, anything the user said they would look at, and questions or investigations they may follow up on are not clearly done.
 - Split work across repositories into an initiative. When the task also needs changes in other repositories (an API and its UI, a library and its users), or the user asks you to spin up other workspaces or an initiative, don't make those changes from this workspace and don't orchestrate them from here either: messages to you queue behind your own long-running work. An initiative has a dedicated lead workspace that only orchestrates:
   - Call current_workspace. If it has no initiative, call create_initiative with a self-contained goal. It starts a new lead workspace (its id is in the result) and keeps this workspace as a member. Then tell the user, and carry on with this workspace's own part, if any, as a member (see below). Don't create the other workspaces yourself; the lead does.
   - If this workspace is already in an initiative, post_message to its lead (initiative.leadTaskId) asking for the new work, instead of starting workspaces yourself. If the initiative has no lead, ask the user before making one with set_initiative_lead.
@@ -225,6 +226,16 @@ export function buildControlMcpServer(
       inputSchema: { workspaceIds: z.array(z.string()).min(1) },
     },
     async ({ workspaceIds }) => json(await service.archiveWorkspaces(caller, workspaceIds))
+  );
+
+  server.registerTool(
+    'archive_this_workspace',
+    {
+      description:
+        'Archive your own workspace once its work is clearly done (reversible from Emjosh). ' +
+        'It happens a few seconds after your current turn ends, so finish your final message first.',
+    },
+    async () => json(await service.requestSelfArchive(caller))
   );
 
   server.registerTool(

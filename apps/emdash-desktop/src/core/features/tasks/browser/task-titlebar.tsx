@@ -52,7 +52,7 @@ import { BoundShortcut } from '@core/primitives/keybindings/browser/shortcut';
 import { linkedIssueDisplayIdentifier, type LinkedIssue } from '@core/primitives/linked-issues/api';
 import { useNavigate } from '@core/primitives/navigation/browser/navigation-hooks';
 import { cn } from '@core/primitives/styling/browser/cn';
-import { PrBadge } from '@root/src/core/services/pull-requests/browser/components/pr-badge';
+import { PrIcon } from '@root/src/core/services/pull-requests/browser/components/pr-icon';
 import { ActivityBadge } from './components/activity-badge';
 import { AutomationRunPill } from './components/automation-run-pill';
 import { IssueSelector, ProviderLogo } from './components/issue-selector/issue-selector';
@@ -295,9 +295,7 @@ const ActiveTaskTitlebar = observer(function ActiveTaskTitlebar({
           </Popover.Root>
           {taskPayload.linkedIssue ? <LinkedIssueBadge issue={taskPayload.linkedIssue} /> : null}
           {getTaskPrAssociationStore(taskStore).pullRequests.map((pr) => (
-            <span key={pr.url} className="ml-1">
-              <PrBadge pr={pr} variant="chip" />
-            </span>
+            <PrIcon key={pr.url} pr={pr} />
           ))}
           {taskPayload.type === 'task' && (
             <button

@@ -35,7 +35,7 @@ import { getNavigation } from '@core/primitives/navigation/browser/navigation-se
 import { cn } from '@core/primitives/styling/browser/cn';
 import { registeredTaskData } from '@core/primitives/task-state/browser/task-state';
 import { selectCurrentPr } from '@core/services/pull-requests/api';
-import { PrStateChip } from '@root/src/core/services/pull-requests/browser/components/pr-state-chip';
+import { PrIcon } from '@root/src/core/services/pull-requests/browser/components/pr-icon';
 import { mobileTaskSections, shortAgo, type MobileTaskEntry } from './mobile-sections';
 import { useDesktopViewSwitch } from './use-mobile-layout';
 
@@ -254,7 +254,7 @@ function TaskRow({ entry, now }: { entry: MobileTaskEntry; now: number }) {
               <span className="truncate">{entry.initiativeName}</span>
             </>
           )}
-          {entry.pullRequest && <PrStateChip pr={entry.pullRequest} />}
+          {entry.pullRequest && <PrIcon pr={entry.pullRequest} />}
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1">

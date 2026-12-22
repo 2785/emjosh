@@ -15,6 +15,7 @@ import { CLAUDE_CLIENT_CAPABILITIES_META, carryAsyncTaskUpdate } from './async-t
 import { claudeAuthStatus } from './auth';
 import { buildClaudeHookConfig } from './hooks';
 import { icon } from './icon';
+import { withHostInstructions } from './system-prompt';
 import { buildClaudeTrustBehavior } from './trust';
 import { probeClaudeUsage } from './usage';
 
@@ -142,10 +143,15 @@ export const plugin = definePlugin(
   { icon }
 );
 
+/** The same for every session on the host, so the latest value is kept for the next sessions. */
+let hostInstructions: string | undefined;
+
 export const provider = registerPluginBehavior(plugin, {
   usageLimits: { probe: probeClaudeUsage },
   acp: {
-    buildSpawn: (ctx) => ({
+    buildSpawn: (ctx) => {
+      hostInstructions = ctx.controlInstructions;
+      return {
       // Run the adapter as plain Node inside the Electron binary.
       command: process.execPath,
       args: [resolveAdapterAsset(claudeAdapter)],
@@ -155,8 +161,13 @@ export const provider = registerPluginBehavior(plugin, {
         // binary instead of the SDK's auto-downloaded native binary.
         CLAUDE_CODE_EXECUTABLE: ctx.cli,
       },
-    }),
-    connect: (io, toClient) => connectStdioAcp(io, toClient, carryAsyncTaskUpdate),
+      };
+    },
+    connect: (io, toClient) =>
+      withHostInstructions(
+        connectStdioAcp(io, toClient, carryAsyncTaskUpdate),
+        () => hostInstructions
+      ),
     clientCapabilitiesMeta: CLAUDE_CLIENT_CAPABILITIES_META,
     enrich: enrichClaudeUpdate,
     reportsAgentTurnEnd: true,

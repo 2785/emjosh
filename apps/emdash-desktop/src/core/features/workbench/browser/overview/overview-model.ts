@@ -28,6 +28,8 @@ export type OverviewEntry = {
   /** The workspace is marked done. */
   done: boolean;
   prs: OverviewPullRequest[];
+  /** Request URLs the user has parked as "landed, but the work isn't done". */
+  parkedPrs?: string[];
   lines: { added: number; deleted: number } | undefined;
 };
 
@@ -86,7 +88,9 @@ export function attentionOf(entry: OverviewEntry): Attention[] {
   if (
     !entry.done &&
     entry.prs.length > 0 &&
-    entry.prs.every((pr) => pr.status === 'merged' || pr.status === 'closed')
+    entry.prs.every((pr) => pr.status === 'merged' || pr.status === 'closed') &&
+    // Parked until another request lands.
+    !entry.prs.every((pr) => entry.parkedPrs?.includes(pr.url))
   ) {
     add('review-done', 'Review done, workspace still open', 'green');
   }

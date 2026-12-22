@@ -92,6 +92,7 @@ async function git(cwd: string, args: string[]): Promise<string | null> {
 }
 
 /** How often the app re-checks whether workspaces that others depend on look done. */
+const SELF_ARCHIVE_DELAY_MS = 5_000;
 const DEPENDENCY_CHECK_INTERVAL_MS = 5 * 60_000;
 
 /** The branch new work starts from: the remote's HEAD branch, else the current branch. */
@@ -753,6 +754,14 @@ export async function startWorkspaceControl(
     },
 
     archiveWorkspace: (projectId, taskId) => taskService.archiveTask(projectId, taskId, telemetry),
+    async isPinned(taskId) {
+      const [row] = await db
+        .select({ isPinned: tasks.isPinned })
+        .from(tasks)
+        .where(eq(tasks.id, taskId))
+        .limit(1);
+      return Boolean(row?.isPinned);
+    },
     restoreWorkspace: (_projectId, taskId) => taskService.restoreTask(taskId),
 
     async renameWorkspace(projectId, taskId, name) {
@@ -1000,7 +1009,15 @@ export async function startWorkspaceControl(
   const stopArchiveHook = taskService.on('task:archived', dropDependencies);
   const stopDeleteHook = taskService.on('task:deleted', dropDependencies);
   const stopStatusChecks = extras.onAgentEvent?.((event) => {
-    if (event.type === 'stop') checkDependencies();
+    if (event.type === 'error') service.cancelSelfArchive(event.taskId);
+    if (event.type !== 'stop') return;
+    checkDependencies();
+    // The wait lets the final message arrive and a queued follow-up start.
+    setTimeout(() => {
+      service
+        .finishSelfArchive(event.taskId)
+        .catch((error: unknown) => log.warn('Workspace self-archive failed', { error }));
+    }, SELF_ARCHIVE_DELAY_MS).unref?.();
   });
   const dependencyTimer = setInterval(checkDependencies, DEPENDENCY_CHECK_INTERVAL_MS);
   dependencyTimer.unref?.();

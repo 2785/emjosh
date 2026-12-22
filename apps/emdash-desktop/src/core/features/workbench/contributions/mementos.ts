@@ -58,3 +58,23 @@ export const workbenchPanelLayoutsMemento = defineMemento({
 
 // The navigation and history mementos moved into the navigation primitive:
 // @core/primitives/navigation/api/mementos.
+
+const overviewParkedV1Schema = z.object({
+  version: z.literal('1'),
+  /** Per workspace, the requests that had landed when the user parked it. */
+  parked: z.record(z.string(), z.array(z.string())),
+});
+
+export const overviewParkedSchema = defineVersionedSchema()
+  .initial('1', overviewParkedV1Schema)
+  .build();
+
+export const overviewParkedMemento = defineMemento({
+  id: 'workbench.overview-parked',
+  subject: appSubject,
+  schema: overviewParkedSchema,
+  default: {
+    version: '1' as const,
+    parked: {},
+  },
+});

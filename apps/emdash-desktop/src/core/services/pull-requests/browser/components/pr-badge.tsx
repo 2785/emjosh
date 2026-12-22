@@ -6,12 +6,11 @@ import { cn } from '@core/primitives/styling/browser/cn';
 import { getPrNumber } from '@core/services/pull-requests/api';
 import { PrMergeLine } from './pr-merge-line';
 import { PrNumberBadge } from './pr-number-badge';
-import { PrStateChip } from './pr-state-chip';
 import { StatusIcon } from './pr-status-icon';
 import { PrUrlCopyButton } from './pr-url-copy-button';
 
 interface PrBadgeProps {
-  variant?: 'default' | 'chip' | 'compact';
+  variant?: 'default' | 'compact';
   pr: PullRequest;
   className?: string;
   hoverDelay?: number;
@@ -22,15 +21,26 @@ export function PrBadge({ variant = 'default', pr, className, hoverDelay }: PrBa
     switch (variant) {
       case 'default':
         return (
-          <div className={cn('flex h-5 max-w-80 items-center gap-1.5 leading-none', className)}>
-            <PrStateChip pr={pr} />
+          <div
+            className={cn(
+              'flex h-5 max-w-52 items-center gap-1.5 rounded-md bg-background-2 px-1.5 leading-none',
+              className
+            )}
+          >
+            <StatusIcon className="size-3" pr={pr} disableTooltip />
+            <span className="shrink-0 font-sans text-xs leading-none text-foreground-muted">
+              {pr.provider === 'gitlab' ? '!' : '#'}
+              {getPrNumber(pr) ?? 0}
+            </span>
             <span className="truncate text-xs leading-none text-foreground-muted">{pr.title}</span>
           </div>
         );
-      case 'chip':
-        return <PrStateChip pr={pr} className={className} />;
       case 'compact':
-        return <PrStateChip pr={pr} showLabel={false} className={className} />;
+        return (
+          <div className={cn('flex h-5 items-center justify-center px-1 leading-none', className)}>
+            <StatusIcon className="size-3" pr={pr} disableTooltip />
+          </div>
+        );
     }
   };
 
@@ -72,7 +82,6 @@ export function PrBadge({ variant = 'default', pr, className, hoverDelay }: PrBa
               compact
             />
           </div>
-          <PrStateChip pr={pr} className="self-start" />
           <PrMergeLine pr={pr} />
         </div>
       </Popover.Content>
