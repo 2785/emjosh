@@ -74,22 +74,40 @@ describe('WorkspaceControlService', () => {
     ]);
   });
 
-  it('archives a workspace that asked to be, once its turn ends and nothing followed up', async () => {
-    const self = { id: 'self', agentStatus: 'working' as string | null };
-    const rows = [workspace(self)];
-    const { service, deps } = setup(rows);
+  it('archives a workspace that asked to be, unless something followed up', async () => {
+    const own = { id: 'conv-self', status: 'working' as string, lastInputAt: 1 };
+    const sibling = { id: 'conv-other', status: 'completed' as string, lastInputAt: 1 };
+    const activity = { pinned: false, conversations: [own, sibling] };
+    const { service, deps } = setup([workspace({ id: 'self' })]);
+    Object.assign(deps, { workspaceActivity: async () => activity });
     const caller = { conversationId: 'conv-self' };
+    const finish = () => service.finishSelfArchive('self', 'conv-self');
+    const requestThenEndTurn = async () => {
+      own.status = 'working';
+      sibling.status = 'completed';
+      sibling.lastInputAt = 1;
+      activity.pinned = false;
+      await service.requestSelfArchive(caller);
+      own.status = 'completed';
+    };
 
-    expect(await service.finishSelfArchive('self')).toBe(false);
-    await service.requestSelfArchive(caller);
-    rows[0]!.agentStatus = 'working';
-    expect(await service.finishSelfArchive('self')).toBe(false);
-    rows[0]!.agentStatus = 'completed';
-    // The follow-up dropped the request: the next turn's end doesn't archive.
-    expect(await service.finishSelfArchive('self')).toBe(false);
+    await requestThenEndTurn();
+    own.lastInputAt = Date.now() + 1000;
+    expect(await finish()).toBe(false);
+    own.lastInputAt = 1;
 
-    await service.requestSelfArchive(caller);
-    expect(await service.finishSelfArchive('self')).toBe(true);
+    await requestThenEndTurn();
+    sibling.status = 'background';
+    expect(await finish()).toBe(false);
+
+    await requestThenEndTurn();
+    activity.pinned = true;
+    expect(await finish()).toBe(false);
+
+    await requestThenEndTurn();
+    expect(await service.finishSelfArchive('self', 'conv-other')).toBe(false);
+    expect(deps.archiveWorkspace).not.toHaveBeenCalled();
+    expect(await finish()).toBe(true);
     expect(deps.archiveWorkspace).toHaveBeenCalledExactlyOnceWith('p1', 'self');
   });
 
