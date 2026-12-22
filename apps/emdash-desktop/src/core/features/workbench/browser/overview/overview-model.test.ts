@@ -64,6 +64,7 @@ describe('attention', () => {
     expect(attentionOf(entry('a', { prs: merged, done: true }))).toEqual([]);
     const parkedPrs = merged.map((request) => request.url);
     expect(attentionOf(entry('a', { prs: merged, parkedPrs }))).toEqual([]);
+    expect(attentionOf(entry('a', { prs: merged, status: 'background' }))).toEqual([]);
     const later = pr({ status: 'merged', url: 'https://example.test/pr/2' });
     expect(attentionOf(entry('a', { prs: [...merged, later], parkedPrs }))).toHaveLength(1);
   });

@@ -85,6 +85,8 @@ describe('attentionFor', () => {
       'done-but-open',
     ]);
     expect(flagsOf(workspace({ pullRequest: pr('open') }), facts(), NOW)).toEqual([]);
+    const watching = workspace({ pullRequest: pr('merged'), agentStatus: 'background' });
+    expect(flagsOf(watching, facts(), NOW)).toEqual([]);
     expect(flagsOf(workspace({ pullRequest: pr('merged'), archived: true }), facts(), NOW)).toEqual(
       []
     );

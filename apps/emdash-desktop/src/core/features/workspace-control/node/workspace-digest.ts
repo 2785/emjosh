@@ -116,10 +116,15 @@ export function attentionFor(
     flags.push({ flag: 'unread-result', why: 'finished, and its result hasn’t been looked at' });
   }
   const reviews = [...(workspace.reviews?.github ?? []), ...(workspace.reviews?.gitlab ?? [])];
+  // An agent still at it, or watching something in the background, has these in hand.
+  const busy =
+    workspace.agentStatus === 'working' ||
+    workspace.agentStatus === 'background' ||
+    Boolean(facts?.sessions.some((s) => s.generating));
   const failing = reviews.filter(
     (review) => review.state !== 'merged' && review.checks === 'failing'
   );
-  if (failing.length > 0) {
+  if (!busy && failing.length > 0) {
     flags.push({
       flag: 'checks-failing',
       why: `checks are failing on ${failing.map(reviewName).join(', ')}`,
@@ -128,7 +133,7 @@ export function attentionFor(
   const prState = workspace.pullRequest?.state;
   const allReviewsDone =
     reviews.length > 0 && reviews.every((r) => r.state === 'merged' || r.state === 'closed');
-  if (!workspace.archived && (prState === 'merged' || prState === 'closed' || allReviewsDone)) {
+  if (!busy && !workspace.archived && (prState === 'merged' || prState === 'closed' || allReviewsDone)) {
     const states = [...new Set(reviews.map((review) => review.state))].join('/');
     flags.push({
       flag: 'done-but-open',
@@ -147,11 +152,10 @@ export function attentionFor(
       why: `${idle.map(reviewName).join(', ')} open with no activity for ${describeAge(oldest)}`,
     });
   }
-  const working = workspace.agentStatus === 'working' || facts?.sessions.some((s) => s.generating);
   if (
     !workspace.archived &&
     !workspace.markedDone &&
-    !working &&
+    !busy &&
     pending === 0 &&
     age !== null &&
     age >= STALE_AFTER_MS
