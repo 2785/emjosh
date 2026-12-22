@@ -33,8 +33,7 @@ import {
 } from '@core/primitives/navigation/browser/navigation-hooks';
 import { cn } from '@core/primitives/styling/browser/cn';
 import { registeredTaskData } from '@core/primitives/task-state/browser/task-state';
-import { selectCurrentPr } from '@root/src/core/services/pull-requests/api';
-import { PrBadge } from '@root/src/core/services/pull-requests/browser/components/pr-badge';
+import { PrIcon } from '@root/src/core/services/pull-requests/browser/components/pr-icon';
 import { SidebarMenuAction, SidebarMenuRow } from './sidebar-primitives';
 import { SidebarTaskAccountDots } from './task-account-dots';
 import { SidebarTaskAgentLogos } from './task-agent-logos';
@@ -239,12 +238,7 @@ export const SidebarTaskItem = observer(function SidebarTaskItem({
 });
 
 const RenderPrBadge = observer(function RenderPrBadge({ task }: { task: TaskStore }) {
-  const pr = selectCurrentPr(getTaskPrAssociationStore(task).pullRequests);
-  return pr ? (
-    <span onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-      <PrBadge variant="compact" pr={pr} hoverDelay={100} />
-    </span>
-  ) : null;
+  return getTaskPrAssociationStore(task).pullRequests.map((pr) => <PrIcon key={pr.url} pr={pr} />);
 });
 
 /** Asks for a task's label in its initiative; an empty answer clears it. */

@@ -1,3 +1,4 @@
+import type { PrStateInput } from '@core/services/pull-requests/api/pr-state';
 /**
  * The overview screen's three columns, from plain data: what needs you (whatever the initiative),
  * the initiatives with their workspaces, and the standalone workspaces.
@@ -10,15 +11,7 @@ export type OverviewAgentStatus =
   | 'error'
   | 'completed';
 
-export type OverviewPullRequest = {
-  url: string;
-  identifier: string | null;
-  status: 'open' | 'closed' | 'merged';
-  isDraft: boolean;
-  checks: 'SUCCESS' | 'FAILURE' | 'ERROR' | 'PENDING' | 'EXPECTED' | null;
-  reviewDecision: string | null;
-  mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN' | null;
-};
+export type OverviewPullRequest = PrStateInput & { url: string; identifier: string | null };
 
 export type OverviewEntry = {
   taskId: string;
@@ -35,6 +28,8 @@ export type OverviewEntry = {
   /** The workspace is marked done. */
   done: boolean;
   prs: OverviewPullRequest[];
+  /** Request URLs the user has parked as "landed, but the work isn't done". */
+  parkedPrs?: string[];
   lines: { added: number; deleted: number } | undefined;
 };
 
@@ -74,8 +69,8 @@ export function attentionOf(entry: OverviewEntry): Attention[] {
 
   const open = entry.prs.filter((pr) => pr.status === 'open');
   for (const pr of open) {
-    if (pr.mergeable === 'CONFLICTING') add('conflicts', 'Merge conflicts', 'red');
-    if (pr.checks === 'FAILURE' || pr.checks === 'ERROR') {
+    if (pr.mergeableStatus === 'CONFLICTING') add('conflicts', 'Merge conflicts', 'red');
+    if (pr.checkSummary === 'FAILURE' || pr.checkSummary === 'ERROR') {
       add('checks-failing', 'Checks failing', 'red');
     }
     if (pr.reviewDecision === 'CHANGES_REQUESTED') {
@@ -83,9 +78,9 @@ export function attentionOf(entry: OverviewEntry): Attention[] {
     }
     if (
       !pr.isDraft &&
-      pr.checks === 'SUCCESS' &&
+      pr.checkSummary === 'SUCCESS' &&
       pr.reviewDecision === 'APPROVED' &&
-      pr.mergeable !== 'CONFLICTING'
+      pr.mergeableStatus !== 'CONFLICTING'
     ) {
       add('ready', 'Ready to merge', 'green');
     }
@@ -93,7 +88,9 @@ export function attentionOf(entry: OverviewEntry): Attention[] {
   if (
     !entry.done &&
     entry.prs.length > 0 &&
-    entry.prs.every((pr) => pr.status === 'merged' || pr.status === 'closed')
+    entry.prs.every((pr) => pr.status === 'merged' || pr.status === 'closed') &&
+    // Parked until another request lands.
+    !entry.prs.every((pr) => entry.parkedPrs?.includes(pr.url))
   ) {
     add('review-done', 'Review done, workspace still open', 'green');
   }

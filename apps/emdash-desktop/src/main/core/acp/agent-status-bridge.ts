@@ -116,6 +116,15 @@ export class AcpAgentStatusBridge {
     if (this.attachments.get(key) !== attachment) await scope.dispose();
   }
 
+  /** When input was last sent to the conversation's session; null when it has none. */
+  lastInputAt(conversationId: string): number | null {
+    for (const attachment of this.attachments.values()) {
+      const summary = attachment.summaries.get(conversationId);
+      if (summary) return summary.lastInputAt ?? 0;
+    }
+    return null;
+  }
+
   detachHost(host: HostRef): void {
     const key = formatHostRef(host);
     const attachment = this.attachments.get(key);

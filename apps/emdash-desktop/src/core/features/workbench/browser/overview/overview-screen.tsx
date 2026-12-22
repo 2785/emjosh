@@ -11,10 +11,14 @@ import { PeerBadge } from '@core/features/peers/contributions/browser/peer-badge
 import { getProjectManagerStore } from '@core/features/projects/api/browser/stores/project-selectors';
 import { asAvailableProject } from '@core/features/projects/api/browser/stores/project-selectors';
 import { getTaskPrAssociationStore } from '@core/features/source-control/api/browser/stores/task-source-control-selectors';
+import { getTaskManagerStore } from '@core/features/tasks/api/browser/task-state/task-selectors';
 import type { TaskStore } from '@core/features/tasks/api/browser/stores/task-store';
+import { overviewParkedMemento } from '@core/features/workbench/contributions/mementos';
 import { taskManagerStoreToken } from '@core/features/tasks/contributions/browser/project-store-tokens';
+import { useMemento } from '@core/primitives/mementos/react';
 import { cn } from '@core/primitives/styling/browser/cn';
 import { registeredTaskData } from '@core/primitives/task-state/browser/task-state';
+import { PrIcon } from '@root/src/core/services/pull-requests/browser/components/pr-icon';
 import { peerHostOf } from '../sidebar/sidebar-store';
 import { SidebarTaskAccountDots } from '../sidebar/task-account-dots';
 import { AgentLogoStrip } from '../sidebar/task-agent-logos';
@@ -60,9 +64,9 @@ function collectEntries(): { entries: OverviewEntry[]; stores: Map<string, TaskS
             identifier: pr.identifier,
             status: pr.status,
             isDraft: pr.isDraft,
-            checks: pr.checkSummary ?? null,
+            checkSummary: pr.checkSummary,
             reviewDecision: pr.reviewDecision,
-            mergeable: pr.mergeableStatus,
+            mergeableStatus: pr.mergeableStatus,
           })
         ),
         lines: data.workspaceGit
@@ -80,31 +84,10 @@ const TONE: Record<Attention['tone'], string> = {
   green: 'bg-emerald-500/15 text-emerald-400',
 };
 
-const CHECKS: Record<string, { mark: string; tone: string }> = {
-  SUCCESS: { mark: '✓', tone: 'text-emerald-400' },
-  FAILURE: { mark: '✗', tone: 'text-red-400' },
-  ERROR: { mark: '✗', tone: 'text-red-400' },
-  PENDING: { mark: '…', tone: 'text-amber-400' },
-  EXPECTED: { mark: '…', tone: 'text-foreground-passive' },
-};
-
-function PullRequestChip({ pr }: { pr: OverviewPullRequest }) {
-  const checks = pr.checks ? CHECKS[pr.checks] : undefined;
-  return (
-    <span className="inline-flex items-center gap-1 text-xs text-foreground-muted">
-      <span className="font-medium">{pr.identifier ?? 'PR'}</span>
-      <span>{pr.isDraft && pr.status === 'open' ? 'draft' : pr.status}</span>
-      {pr.status === 'open' && checks && <span className={checks.tone}>{checks.mark}</span>}
-      {pr.status === 'open' && pr.reviewDecision === 'APPROVED' && (
-        <span className="text-emerald-400">approved</span>
-      )}
-    </span>
-  );
-}
-
 type CardContext = {
   stores: Map<string, TaskStore>;
   onOpenTask(projectId: string, taskId: string): void;
+  onPark(entry: OverviewEntry): void;
 };
 
 function Card({
@@ -128,10 +111,17 @@ function Card({
   // The column's heading already says why; only the other reasons go on the card.
   const extra = card.attention.slice(grouped ? 1 : 0);
   return (
-    <button
-      type="button"
+    // Not a button: the request icons and the actions below are controls of their own.
+    <div
+      role="button"
+      tabIndex={0}
       className="group/row flex w-full cursor-pointer flex-col gap-1 rounded-lg border border-border bg-background-secondary px-3 py-2 text-left hover:bg-background-tertiary"
       onClick={() => context.onOpenTask(entry.projectId, entry.taskId)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && event.target === event.currentTarget) {
+          context.onOpenTask(entry.projectId, entry.taskId);
+        }
+      }}
     >
       <span className="flex min-w-0 items-center gap-2">
         {entry.status && <AgentStatus status={entry.status} tooltip />}
@@ -160,6 +150,9 @@ function Card({
             <span className="text-red-400">−{entry.lines.deleted}</span>
           </span>
         )}
+        {entry.prs.map((pr) => (
+          <PrIcon key={pr.url} pr={pr} />
+        ))}
       </span>
       {extra.length > 0 && (
         <span className="flex flex-wrap gap-1">
@@ -173,14 +166,27 @@ function Card({
           ))}
         </span>
       )}
-      {entry.prs.length > 0 && (
-        <span className="flex flex-wrap gap-x-3">
-          {entry.prs.map((pr) => (
-            <PullRequestChip key={pr.url} pr={pr} />
-          ))}
+      {card.attention.some((reason) => reason.kind === 'review-done') && (
+        <span className="flex justify-end gap-1" onClick={(event) => event.stopPropagation()}>
+          <Button
+            variant="ghost"
+            size="xs"
+            title="Not done yet: stop asking until another request lands"
+            onClick={() => context.onPark(entry)}
+          >
+            Park
+          </Button>
+          <Button
+            variant="secondary"
+            size="xs"
+            title="Done: archive it (it can be restored)"
+            onClick={() => void getTaskManagerStore(entry.projectId)?.archiveTask(entry.taskId)}
+          >
+            Archive
+          </Button>
         </span>
       )}
-    </button>
+    </div>
   );
 }
 
@@ -234,12 +240,22 @@ export const OverviewScreen = observer(function OverviewScreen({
   }, [manager, manager.projects.size]);
 
   const initiatives = getInitiativesStore().initiatives;
+  const [{ parked }, setParked] = useMemento(overviewParkedMemento);
   const { entries, stores } = collectEntries();
+  for (const entry of entries) entry.parkedPrs = parked[keyOf(entry.projectId, entry.taskId)];
   const columns = buildOverview(
     entries,
     initiatives.map(({ id, name, leadTaskId }) => ({ id, name, leadTaskId: leadTaskId ?? null }))
   );
-  const context: CardContext = { stores, onOpenTask };
+  const onPark = (entry: OverviewEntry) =>
+    setParked((current) => ({
+      ...current,
+      parked: {
+        ...current.parked,
+        [keyOf(entry.projectId, entry.taskId)]: entry.prs.map((pr) => pr.url),
+      },
+    }));
+  const context: CardContext = { stores, onOpenTask, onPark };
   const [shown, setShown] = useState<Record<string, number>>({});
   const limit = (key: string, first: number) => shown[key] ?? first;
   const more = (key: string, first: number) =>

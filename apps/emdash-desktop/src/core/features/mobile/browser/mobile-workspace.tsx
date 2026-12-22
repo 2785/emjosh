@@ -3,8 +3,6 @@ import { Toaster, toast } from '@emdash/ui/react/primitives';
 import {
   Archive,
   ChevronLeft,
-  GitMerge,
-  GitPullRequest,
   Layers,
   Monitor,
   MoreHorizontal,
@@ -37,6 +35,7 @@ import { getNavigation } from '@core/primitives/navigation/browser/navigation-se
 import { cn } from '@core/primitives/styling/browser/cn';
 import { registeredTaskData } from '@core/primitives/task-state/browser/task-state';
 import { selectCurrentPr } from '@core/services/pull-requests/api';
+import { PrIcon } from '@root/src/core/services/pull-requests/browser/components/pr-icon';
 import { mobileTaskSections, shortAgo, type MobileTaskEntry } from './mobile-sections';
 import { useDesktopViewSwitch } from './use-mobile-layout';
 
@@ -102,7 +101,7 @@ function visibleTasks(): MobileTaskEntry[] {
         initiativeName: data?.initiativeId
           ? (initiatives.get(data.initiativeId)?.name ?? null)
           : null,
-        pullRequest: pr ? (pr.isDraft && pr.status === 'open' ? 'draft' : pr.status) : null,
+        pullRequest: pr ?? null,
       });
     }
   }
@@ -255,7 +254,7 @@ function TaskRow({ entry, now }: { entry: MobileTaskEntry; now: number }) {
               <span className="truncate">{entry.initiativeName}</span>
             </>
           )}
-          {entry.pullRequest && <PrMark state={entry.pullRequest} />}
+          {entry.pullRequest && <PrIcon pr={entry.pullRequest} />}
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1">
@@ -269,25 +268,6 @@ function TaskRow({ entry, now }: { entry: MobileTaskEntry; now: number }) {
         )}
       </span>
     </button>
-  );
-}
-
-function PrMark({ state }: { state: NonNullable<MobileTaskEntry['pullRequest']> }) {
-  const merged = state === 'merged';
-  const Icon = merged ? GitMerge : GitPullRequest;
-  return (
-    <span
-      className={cn(
-        'flex shrink-0 items-center gap-0.5',
-        merged ? 'text-foreground-info' : state === 'closed' ? 'text-foreground-passive' : ''
-      )}
-    >
-      <span aria-hidden>·</span>
-      <Icon className="size-3" />
-      <span>
-        {state === 'draft' ? 'Draft' : merged ? 'Merged' : state === 'closed' ? 'Closed' : 'PR'}
-      </span>
-    </span>
   );
 }
 

@@ -15,6 +15,7 @@ import {
 import { startWorkspaceControl } from '@core/manifests/node/workspace-control';
 import { desktopDomainContracts } from '@core/manifests/shared/domain-contracts';
 import { IS_PERSONAL } from '@core/primitives/app-identity/api/app-identity';
+import { acpAgentStatusBridge } from '@main/core/acp/agent-status-bridge';
 import { agentStatusService } from '@main/core/agent-status/agent-status-service';
 import { controlEndpointFile } from '@main/core/workspace-control/endpoint-file';
 import { createClaudeSearchModel } from '@main/core/workspace-control/search-model';
@@ -95,6 +96,7 @@ export async function bootControllers(
             logger: log,
             agentBrowser,
             peers: getPeerService(),
+            lastInputAt: (conversationId) => acpAgentStatusBridge.lastInputAt(conversationId),
             onAgentEvent: (handler) => agentStatusService.on('agent:event', handler),
             transcripts: {
               acpHistory: join(app.getPath('userData'), 'acp-history'),

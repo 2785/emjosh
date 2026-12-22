@@ -1,5 +1,6 @@
 import type { GitRemote, GitRemotesState } from '#runtimes/git/api';
 import type { BoundExec } from '#services/exec/api';
+import { resolveSshAlias } from '#services/ssh-alias/node/resolve-ssh-alias';
 
 export async function computeRemotesState(exec: BoundExec): Promise<GitRemotesState> {
   const { stdout } = await exec.exec(['remote', '-v']);
@@ -12,7 +13,7 @@ export async function computeRemotesState(exec: BoundExec): Promise<GitRemotesSt
     const name = match[1]!;
     if (seen.has(name)) continue;
     seen.add(name);
-    remotes.push({ name, url: match[2]! });
+    remotes.push({ name, url: await resolveSshAlias(match[2]!) });
   }
 
   return { remotes };

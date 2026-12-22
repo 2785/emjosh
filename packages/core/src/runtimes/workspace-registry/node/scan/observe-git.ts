@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import type { BoundExec } from '#services/exec/api';
+import { resolveSshAlias } from '#services/ssh-alias/node/resolve-ssh-alias';
 import type { WorkspaceGitObservations } from '../../api/schemas';
 import type { RegistryGitContext } from '../git-context';
 
@@ -290,7 +291,8 @@ async function resolveRemoteUrl(
   let url: string | null;
   try {
     const result = await exec.exec(['remote', 'get-url', remote], { timeoutMs: EXEC_TIMEOUT_MS });
-    url = result.stdout.trim() || null;
+    const configured = result.stdout.trim();
+    url = configured ? await resolveSshAlias(configured) : null;
   } catch {
     url = null;
   }

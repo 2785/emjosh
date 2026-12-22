@@ -11,9 +11,9 @@ const pr = (over: Partial<OverviewPullRequest> = {}): OverviewPullRequest => ({
   identifier: '#1',
   status: 'open',
   isDraft: false,
-  checks: 'PENDING',
+  checkSummary: 'PENDING',
   reviewDecision: null,
-  mergeable: 'MERGEABLE',
+  mergeableStatus: 'MERGEABLE',
   ...over,
 });
 
@@ -37,7 +37,7 @@ describe('attention', () => {
     const kinds = attentionOf(
       entry('a', {
         status: 'awaiting-input',
-        prs: [pr({ checks: 'FAILURE', mergeable: 'CONFLICTING' })],
+        prs: [pr({ checkSummary: 'FAILURE', mergeableStatus: 'CONFLICTING' })],
       })
     ).map((a) => a.kind);
     expect(kinds).toEqual(['waiting', 'conflicts', 'checks-failing']);
@@ -45,11 +45,15 @@ describe('attention', () => {
 
   it('flags a green, approved pull request as ready to merge', () => {
     expect(
-      attentionOf(entry('a', { prs: [pr({ checks: 'SUCCESS', reviewDecision: 'APPROVED' })] }))
+      attentionOf(
+        entry('a', { prs: [pr({ checkSummary: 'SUCCESS', reviewDecision: 'APPROVED' })] })
+      )
     ).toMatchObject([{ kind: 'ready', tone: 'green' }]);
     expect(
       attentionOf(
-        entry('a', { prs: [pr({ checks: 'SUCCESS', reviewDecision: 'APPROVED', isDraft: true })] })
+        entry('a', {
+          prs: [pr({ checkSummary: 'SUCCESS', reviewDecision: 'APPROVED', isDraft: true })],
+        })
       )
     ).toEqual([]);
   });
@@ -58,6 +62,10 @@ describe('attention', () => {
     const merged = [pr({ status: 'merged' })];
     expect(attentionOf(entry('a', { prs: merged })).map((a) => a.kind)).toEqual(['review-done']);
     expect(attentionOf(entry('a', { prs: merged, done: true }))).toEqual([]);
+    const parkedPrs = merged.map((request) => request.url);
+    expect(attentionOf(entry('a', { prs: merged, parkedPrs }))).toEqual([]);
+    const later = pr({ status: 'merged', url: 'https://example.test/pr/2' });
+    expect(attentionOf(entry('a', { prs: [...merged, later], parkedPrs }))).toHaveLength(1);
   });
 
   it('has nothing to say about a quiet workspace', () => {
@@ -73,9 +81,9 @@ describe('overview columns', () => {
     const { needsYou } = buildOverview(
       [
         entry('quiet'),
-        entry('failing', { initiativeId: 'i1', prs: [pr({ checks: 'FAILURE' })] }),
+        entry('failing', { initiativeId: 'i1', prs: [pr({ checkSummary: 'FAILURE' })] }),
         entry('waiting', { status: 'awaiting-input' }),
-        entry('ready', { prs: [pr({ checks: 'SUCCESS', reviewDecision: 'APPROVED' })] }),
+        entry('ready', { prs: [pr({ checkSummary: 'SUCCESS', reviewDecision: 'APPROVED' })] }),
       ],
       initiatives
     );

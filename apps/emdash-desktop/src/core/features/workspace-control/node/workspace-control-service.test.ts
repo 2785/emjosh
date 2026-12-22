@@ -74,6 +74,43 @@ describe('WorkspaceControlService', () => {
     ]);
   });
 
+  it('archives a workspace that asked to be, unless something followed up', async () => {
+    const own = { id: 'conv-self', status: 'working' as string, lastInputAt: 1 };
+    const sibling = { id: 'conv-other', status: 'completed' as string, lastInputAt: 1 };
+    const activity = { pinned: false, conversations: [own, sibling] };
+    const { service, deps } = setup([workspace({ id: 'self' })]);
+    Object.assign(deps, { workspaceActivity: async () => activity });
+    const caller = { conversationId: 'conv-self' };
+    const finish = () => service.finishSelfArchive('self', 'conv-self');
+    const requestThenEndTurn = async () => {
+      own.status = 'working';
+      sibling.status = 'completed';
+      sibling.lastInputAt = 1;
+      activity.pinned = false;
+      await service.requestSelfArchive(caller);
+      own.status = 'completed';
+    };
+
+    await requestThenEndTurn();
+    own.lastInputAt = Date.now() + 1000;
+    expect(await finish()).toBe(false);
+    own.lastInputAt = 1;
+
+    await requestThenEndTurn();
+    sibling.status = 'background';
+    expect(await finish()).toBe(false);
+
+    await requestThenEndTurn();
+    activity.pinned = true;
+    expect(await finish()).toBe(false);
+
+    await requestThenEndTurn();
+    expect(await service.finishSelfArchive('self', 'conv-other')).toBe(false);
+    expect(deps.archiveWorkspace).not.toHaveBeenCalled();
+    expect(await finish()).toBe(true);
+    expect(deps.archiveWorkspace).toHaveBeenCalledExactlyOnceWith('p1', 'self');
+  });
+
   it('archives requested workspaces but never the caller, missing, or already archived ones', async () => {
     const { service, deps } = setup([
       workspace({ id: 'self', name: 'me' }),

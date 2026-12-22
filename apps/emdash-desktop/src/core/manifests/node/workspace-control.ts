@@ -92,6 +92,7 @@ async function git(cwd: string, args: string[]): Promise<string | null> {
 }
 
 /** How often the app re-checks whether workspaces that others depend on look done. */
+const SELF_ARCHIVE_DELAY_MS = 5_000;
 const DEPENDENCY_CHECK_INTERVAL_MS = 5 * 60_000;
 
 /** The branch new work starts from: the remote's HEAD branch, else the current branch. */
@@ -219,11 +220,14 @@ export async function startWorkspaceControl(
     agentBrowser?: AgentBrowserPort;
     /** The user's other computers, for messages and file transfers. */
     peers?: PeerTools;
+    /** When input was last sent to a conversation's live chat session; null when it has none. */
+    lastInputAt?(conversationId: string): number | null;
     /** Subscribes to live agent status events; returns the unsubscribe function. */
     onAgentEvent?(
       handler: (event: {
         type: string;
         taskId: string;
+        conversationId: string;
         payload?: { notificationType?: string };
       }) => void
     ): () => void;
@@ -753,6 +757,24 @@ export async function startWorkspaceControl(
     },
 
     archiveWorkspace: (projectId, taskId) => taskService.archiveTask(projectId, taskId, telemetry),
+    async workspaceActivity(taskId) {
+      const [task] = await db
+        .select({ isPinned: tasks.isPinned })
+        .from(tasks)
+        .where(eq(tasks.id, taskId))
+        .limit(1);
+      const chats = await db
+        .select({ id: conversations.id, status: conversations.agentStatus })
+        .from(conversations)
+        .where(eq(conversations.taskId, taskId));
+      return {
+        pinned: Boolean(task?.isPinned),
+        conversations: chats.map((chat) => ({
+          ...chat,
+          lastInputAt: extras.lastInputAt?.(chat.id) ?? null,
+        })),
+      };
+    },
     restoreWorkspace: (_projectId, taskId) => taskService.restoreTask(taskId),
 
     async renameWorkspace(projectId, taskId, name) {
@@ -1000,7 +1022,15 @@ export async function startWorkspaceControl(
   const stopArchiveHook = taskService.on('task:archived', dropDependencies);
   const stopDeleteHook = taskService.on('task:deleted', dropDependencies);
   const stopStatusChecks = extras.onAgentEvent?.((event) => {
-    if (event.type === 'stop') checkDependencies();
+    if (event.type === 'error') service.cancelSelfArchive(event.taskId);
+    if (event.type !== 'stop') return;
+    checkDependencies();
+    // The wait lets the final message arrive and a queued follow-up start.
+    setTimeout(() => {
+      service
+        .finishSelfArchive(event.taskId, event.conversationId)
+        .catch((error: unknown) => log.warn('Workspace self-archive failed', { error }));
+    }, SELF_ARCHIVE_DELAY_MS).unref?.();
   });
   const dependencyTimer = setInterval(checkDependencies, DEPENDENCY_CHECK_INTERVAL_MS);
   dependencyTimer.unref?.();

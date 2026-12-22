@@ -226,6 +226,19 @@ const MAX_WAIT_SECONDS = 300;
 /** Who is calling: the conversation an Emjosh agent runs in, or an external client. */
 export type ControlCaller = { conversationId: string | null };
 
+export type WorkspaceActivity = {
+  pinned: boolean;
+  conversations: {
+    id: string;
+    status: string | null;
+    /** When input was last sent to its live session; null when it has none. */
+    lastInputAt: number | null;
+  }[];
+};
+
+const isBusy = (status: string | null) =>
+  status === 'working' || status === 'background' || status === 'awaiting-input';
+
 /** What an agent can do with the user's other computers (the peer service, as the tools use it). */
 export type PeerTools = {
   list(): Promise<{ id: string; name: string; url: string }[]>;
@@ -271,6 +284,8 @@ export type WorkspaceControlDeps = {
   reviewsForBranch?(projectId: string, branch: string): Promise<ControlReview[]>;
   pullRequestForBranch(projectId: string, branch: string): Promise<ControlPullRequest | null>;
   /** `options`: the conversation's own session settings, such as its permission mode. */
+  /** Whether the user pinned the workspace, and what each of its conversations is doing. */
+  workspaceActivity?(taskId: string): Promise<WorkspaceActivity>;
   callerContext(conversationId: string): Promise<{
     taskId: string;
     provider: string;
@@ -1049,6 +1064,78 @@ export class WorkspaceControlService {
     }
     if (archived.length > 0) this.deps.onArchived?.(caller, archived);
     return { archived: archived.map((workspace) => workspace.id), skipped };
+  }
+
+  /** Workspaces whose agent asked to be archived once its current turn is over. */
+  private readonly selfArchiving = new Map<string, { caller: ControlCaller; at: number }>();
+
+  /** Archives the caller's own workspace when its turn ends; see {@link finishSelfArchive}. */
+  async requestSelfArchive(caller: ControlCaller): Promise<{ archivesWhenThisTurnEnds: true }> {
+    const workspace = await this.currentWorkspace(caller);
+    if (!workspace) throw new Error('This agent is not running in an Emjosh workspace.');
+    const at = Date.now();
+    const activity = await this.deps.workspaceActivity?.(workspace.id);
+    const own = activity?.conversations.find((chat) => chat.id === caller.conversationId);
+    // Without the input time there is no telling whether the user has since followed up.
+    if (!activity || own?.lastInputAt == null) {
+      throw new Error('Only a chat agent can archive its own workspace.');
+    }
+    if (activity.conversations.some((chat) => chat !== own && isBusy(chat.status))) {
+      throw new Error('Another agent in this workspace is still busy.');
+    }
+    const refusal = await this.selfArchiveRefusal(workspace.id, workspace, activity);
+    if (refusal) throw new Error(refusal);
+    this.selfArchiving.set(workspace.id, { caller, at });
+    return { archivesWhenThisTurnEnds: true };
+  }
+
+  /** Forgets a request to be archived, e.g. when the turn failed. */
+  cancelSelfArchive(taskId: string): void {
+    this.selfArchiving.delete(taskId);
+  }
+
+  /**
+   * Archives a workspace that asked to be, shortly after the asking conversation's turn ended. The
+   * request is dropped if anything followed up: input sent since (steered, queued, or after a
+   * cancelled turn), an agent busy again, or a pin or new initiative member.
+   */
+  async finishSelfArchive(taskId: string, conversationId: string): Promise<boolean> {
+    const request = this.selfArchiving.get(taskId);
+    if (request?.caller.conversationId !== conversationId) return false;
+    this.selfArchiving.delete(taskId);
+    const workspace = (await this.deps.listWorkspaces({ includeArchived: false })).find(
+      (w) => w.id === taskId
+    );
+    const activity = await this.deps.workspaceActivity?.(taskId);
+    if (!workspace || !activity) return false;
+    const followedUp = activity.conversations.some(
+      (chat) => isBusy(chat.status) || (chat.lastInputAt ?? 0) > request.at
+    );
+    const initiative = workspace.initiativeId
+      ? await this.deps.initiatives?.get(workspace.initiativeId)
+      : null;
+    const isLead = initiative?.leadTaskId === taskId;
+    if (followedUp || (await this.selfArchiveRefusal(taskId, { ...workspace, isLead }, activity))) {
+      return false;
+    }
+    await this.deps.archiveWorkspace(workspace.projectId, taskId);
+    this.deps.onArchived?.(request.caller, [{ id: taskId, name: workspace.name }]);
+    return true;
+  }
+
+  private async selfArchiveRefusal(
+    taskId: string,
+    workspace: { initiativeId: string | null; isLead: boolean },
+    activity: WorkspaceActivity
+  ): Promise<string | null> {
+    if (activity.pinned) {
+      return 'The user pinned this workspace, so it stays until they archive it.';
+    }
+    if (!workspace.isLead) return null;
+    const open = await this.deps.listWorkspaces({ includeArchived: false });
+    return open.some((w) => w.id !== taskId && w.initiativeId === workspace.initiativeId)
+      ? 'This workspace leads an initiative that still has open workspaces.'
+      : null;
   }
 
   /** Brings archived workspaces back. */

@@ -14,6 +14,7 @@ import {
   taskTerminalSelectionMemento,
 } from '@core/features/tasks/contributions/mementos';
 import {
+  overviewParkedMemento,
   workbenchPanelLayoutsMemento,
   workbenchSidebarMemento,
 } from '@core/features/workbench/contributions/mementos';
@@ -42,6 +43,7 @@ export const mementoCatalog: readonly MementoCatalogEntry[] = [
   workbenchPanelLayoutsMemento,
   workbenchSidebarMemento,
   workbenchHistoryMemento,
+  overviewParkedMemento,
 ];
 
 export const mementoSweepPolicies = mementoCatalog.flatMap((definition) =>
