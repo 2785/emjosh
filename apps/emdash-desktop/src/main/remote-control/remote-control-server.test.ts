@@ -3,7 +3,7 @@ import { get as httpGet } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect, serve, socketTransport, type SocketLike } from '@emdash/wire/rpc';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { startRemoteControlServer, type RemoteControlServer } from './remote-control-server';
 import { RemoteControlStore } from './remote-control-store';
@@ -136,6 +136,20 @@ describe('remote control server', () => {
       data: { path: 'tasks.list', input: { limit: 1 } },
     });
     expect(served).toEqual(['browser']);
+    socket.close();
+  });
+
+  it('serves a paired computer, known by its bearer token, as a computer', async () => {
+    const token = (await pairedCookie()).split('=')[1]!;
+    const Socket = WebSocket as unknown as new (
+      url: string,
+      options: { headers: Record<string, string> }
+    ) => WebSocket;
+    const socket = new Socket(`${base.replace('http', 'ws')}/wire`, {
+      headers: { Authorization: `Bearer ${token}`, Origin: base },
+    });
+    await new Promise<unknown>((resolve) => socket.addEventListener('open', resolve));
+    await vi.waitFor(() => expect(served).toEqual(['computer']));
     socket.close();
   });
 

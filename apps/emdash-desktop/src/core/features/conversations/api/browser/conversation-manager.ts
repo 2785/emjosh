@@ -14,6 +14,7 @@ import {
   type LiveRuntimeObservation,
 } from '@core/features/projects/api/browser/live-runtime-observation';
 import type { ProjectHostAccess } from '@core/features/projects/api/browser/stores/project-context';
+import { getProjectStore } from '@core/features/projects/api/browser/stores/project-selectors';
 import type { FrontendPtyConnector } from '@core/features/terminals/api/browser/pty/pty';
 import { PtySession } from '@core/features/terminals/api/browser/pty/pty-session';
 import { createXtermLogSink } from '@core/features/terminals/api/browser/pty/xterm-log-sink';
@@ -27,7 +28,7 @@ import {
 import { log } from '@core/primitives/logging/browser/logger';
 import { makePtySessionId } from '@core/primitives/pty/api';
 import { getConversationsClient } from './client';
-import { shareByHost } from './host-subscriptions';
+import { shareByHost, type HostWatch } from './host-subscriptions';
 
 /**
  * Supplies measured terminal dimensions for a conversation's PTY spawn.
@@ -44,37 +45,55 @@ type HostSessions<T> = (
   client: Awaited<ReturnType<typeof getConversationsClient>>,
   scope: ReturnType<typeof createScope>,
   key: { host: SerializedHostRef; projectId: string },
-  onValue: (value: T) => void
+  onSnapshot: (snapshot: { status: string; value: T }) => void
 ) => void;
 
 function shareSessions<T>(label: string, subscribe: HostSessions<T>) {
-  return shareByHost<T>((host, projectId, onValue) => {
+  return shareByHost<T>((host, projectId, onValue, onFailure) => {
     const scope = createScope({ label: `conversation-sessions:${label}:${host}` });
     void (async () => {
       const client = await getConversationsClient();
       if (scope.disposed) return;
-      subscribe(client, scope, { host: host as SerializedHostRef, projectId }, onValue);
+      const key = { host: host as SerializedHostRef, projectId };
+      subscribe(client, scope, key, (snapshot) => {
+        if (snapshot.status === 'error') onFailure();
+        onValue(snapshot.value);
+      });
     })();
     return () => void scope.dispose();
   });
 }
 
-const watchTuiSessions = shareSessions<TuiSessionList>('tui', (client, scope, key, onValue) => {
+/** The paired computer a project lives on (`peer-<id>`), or null for this computer's own. */
+function pairedComputerOf(projectId: string): string | null {
+  const data = getProjectStore(projectId)?.data as { connectionId?: string } | undefined;
+  return data?.connectionId?.startsWith('peer-') ? data.connectionId : null;
+}
+
+const watchTuiSessions = shareSessions<TuiSessionList>('tui', (client, scope, key, onSnapshot) => {
   const sessions = remote(conversationsContract.tui.sessions, client.tui.sessions, {
     scope,
     lingerMs: 15_000,
   });
-  observe(sessions(key).states.list, (snapshot) => onValue(snapshot.value ?? {}), { scope });
+  observe(
+    sessions(key).states.list,
+    ({ status, value }) => onSnapshot({ status, value: value ?? {} }),
+    { scope }
+  );
 });
 
 const watchAcpSessions = shareSessions<Record<string, SessionSummary>>(
   'acp',
-  (client, scope, key, onValue) => {
+  (client, scope, key, onSnapshot) => {
     const sessions = remote(conversationsContract.acp.sessions, client.acp.sessions, {
       scope,
       lingerMs: 15_000,
     });
-    observe(sessions(key).states.list, (snapshot) => onValue(snapshot.value ?? {}), { scope });
+    observe(
+      sessions(key).states.list,
+      ({ status, value }) => onSnapshot({ status, value: value ?? {} }),
+      { scope }
+    );
   }
 );
 
@@ -252,7 +271,7 @@ export class ConversationManagerStore implements Disposable {
   }
 
   private watchHostSessions<T>(
-    watch: (host: string, projectId: string, listener: (value: T) => void) => () => void,
+    watch: (key: HostWatch, listener: (value: T) => void) => () => void,
     listener: (value: T) => void
   ): () => void {
     if (typeof window === 'undefined') return () => {};
@@ -263,7 +282,8 @@ export class ConversationManagerStore implements Disposable {
         stop?.();
         stop = undefined;
         if (accessKind !== undefined && accessKind !== 'ready') return;
-        stop = watch(host, this.projectId, listener);
+        const computer = pairedComputerOf(this.projectId);
+        stop = watch({ computer, host, projectId: this.projectId }, listener);
       },
       { fireImmediately: true }
     );
