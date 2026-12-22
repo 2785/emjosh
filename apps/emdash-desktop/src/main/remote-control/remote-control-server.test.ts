@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { get as httpGet } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect, serve, socketTransport, type SocketLike } from '@emdash/wire/rpc';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { startRemoteControlServer, type RemoteControlServer } from './remote-control-server';
 import { RemoteControlStore } from './remote-control-store';
@@ -30,8 +31,8 @@ describe('remote control server', () => {
       iconFile: join(dir, 'icon.png'),
       productName: 'Emjosh',
       store,
-      serveWire: (transport) => {
-        served.push('connection');
+      serveWire: (transport, client) => {
+        served.push(client);
         return serve(transport, {
           call: async (path: string, input: unknown) => ({ success: true, data: { path, input } }),
           resolveLive: () => {
@@ -134,7 +135,46 @@ describe('remote control server', () => {
       success: true,
       data: { path: 'tasks.list', input: { limit: 1 } },
     });
-    expect(served).toEqual(['connection']);
+    expect(served).toEqual(['browser']);
     socket.close();
+  });
+
+  it('serves a paired computer, known by its bearer token, as a computer', async () => {
+    const token = (await pairedCookie()).split('=')[1]!;
+    const Socket = WebSocket as unknown as new (
+      url: string,
+      options: { headers: Record<string, string> }
+    ) => WebSocket;
+    const socket = new Socket(`${base.replace('http', 'ws')}/wire`, {
+      headers: { Authorization: `Bearer ${token}`, Origin: base },
+    });
+    await new Promise<unknown>((resolve) => socket.addEventListener('open', resolve));
+    await vi.waitFor(() => expect(served).toEqual(['computer']));
+    socket.close();
+  });
+
+  it('compresses the app for clients that take it', async () => {
+    writeFileSync(join(dir, 'renderer', 'assets', 'big.js'), 'const x = 1;\n'.repeat(500));
+    const cookie = await pairedCookie();
+    const get = (encoding: string) =>
+      new Promise<{ encoding?: string; bytes: number }>((resolve, reject) => {
+        httpGet(
+          `${base}/assets/big.js`,
+          { headers: { Cookie: cookie, 'Accept-Encoding': encoding } },
+          (response) => {
+            let bytes = 0;
+            response.on('data', (chunk: Buffer) => (bytes += chunk.length));
+            response.on('end', () =>
+              resolve({ encoding: response.headers['content-encoding'], bytes })
+            );
+          }
+        ).on('error', reject);
+      });
+
+    const compressed = await get('gzip, br');
+    expect(compressed.encoding).toBe('br');
+    expect(compressed.bytes).toBeLessThan(500);
+    expect((await get('gzip')).encoding).toBe('gzip');
+    expect((await get('identity')).encoding).toBeUndefined();
   });
 });

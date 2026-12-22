@@ -14,6 +14,7 @@ import {
   type LiveRuntimeObservation,
 } from '@core/features/projects/api/browser/live-runtime-observation';
 import type { ProjectHostAccess } from '@core/features/projects/api/browser/stores/project-context';
+import { getProjectStore } from '@core/features/projects/api/browser/stores/project-selectors';
 import type { FrontendPtyConnector } from '@core/features/terminals/api/browser/pty/pty';
 import { PtySession } from '@core/features/terminals/api/browser/pty/pty-session';
 import { createXtermLogSink } from '@core/features/terminals/api/browser/pty/xterm-log-sink';
@@ -27,6 +28,7 @@ import {
 import { log } from '@core/primitives/logging/browser/logger';
 import { makePtySessionId } from '@core/primitives/pty/api';
 import { getConversationsClient } from './client';
+import { shareByHost, type HostWatch } from './host-subscriptions';
 
 /**
  * Supplies measured terminal dimensions for a conversation's PTY spawn.
@@ -38,6 +40,62 @@ import { getConversationsClient } from './client';
 export type ConversationInitialSizeResolver = (
   conversationId?: string
 ) => Promise<{ cols: number; rows: number } | null>;
+
+type HostSessions<T> = (
+  client: Awaited<ReturnType<typeof getConversationsClient>>,
+  scope: ReturnType<typeof createScope>,
+  key: { host: SerializedHostRef; projectId: string },
+  onSnapshot: (snapshot: { status: string; value: T }) => void
+) => void;
+
+function shareSessions<T>(label: string, subscribe: HostSessions<T>) {
+  return shareByHost<T>((host, projectId, onValue, onFailure) => {
+    const scope = createScope({ label: `conversation-sessions:${label}:${host}` });
+    void (async () => {
+      const client = await getConversationsClient();
+      if (scope.disposed) return;
+      const key = { host: host as SerializedHostRef, projectId };
+      subscribe(client, scope, key, (snapshot) => {
+        if (snapshot.status === 'error') onFailure();
+        onValue(snapshot.value);
+      });
+    })();
+    return () => void scope.dispose();
+  });
+}
+
+/** The paired computer a project lives on (`peer-<id>`), or null for this computer's own. */
+function pairedComputerOf(projectId: string): string | null {
+  const data = getProjectStore(projectId)?.data as { connectionId?: string } | undefined;
+  return data?.connectionId?.startsWith('peer-') ? data.connectionId : null;
+}
+
+const watchTuiSessions = shareSessions<TuiSessionList>('tui', (client, scope, key, onSnapshot) => {
+  const sessions = remote(conversationsContract.tui.sessions, client.tui.sessions, {
+    scope,
+    lingerMs: 15_000,
+  });
+  observe(
+    sessions(key).states.list,
+    ({ status, value }) => onSnapshot({ status, value: value ?? {} }),
+    { scope }
+  );
+});
+
+const watchAcpSessions = shareSessions<Record<string, SessionSummary>>(
+  'acp',
+  (client, scope, key, onSnapshot) => {
+    const sessions = remote(conversationsContract.acp.sessions, client.acp.sessions, {
+      scope,
+      lingerMs: 15_000,
+    });
+    observe(
+      sessions(key).states.list,
+      ({ status, value }) => onSnapshot({ status, value: value ?? {} }),
+      { scope }
+    );
+  }
+);
 
 export class ConversationManagerStore implements Disposable {
   private _initialSizeResolver: ConversationInitialSizeResolver | null = null;
@@ -212,38 +270,33 @@ export class ConversationManagerStore implements Disposable {
     });
   }
 
-  private listenToTuiSessionState(): () => void {
+  private watchHostSessions<T>(
+    watch: (key: HostWatch, listener: (value: T) => void) => () => void,
+    listener: (value: T) => void
+  ): () => void {
     if (typeof window === 'undefined') return () => {};
-    let currentScope: ReturnType<typeof createScope> | undefined;
+    let stop: (() => void) | undefined;
     const disposeReaction = reaction(
       () => ({ host: this.sessionHost(), accessKind: this.hostAccess?.state.kind }),
       ({ host, accessKind }) => {
-        void currentScope?.dispose();
-        currentScope = undefined;
+        stop?.();
+        stop = undefined;
         if (accessKind !== undefined && accessKind !== 'ready') return;
-        currentScope = createScope({ label: `conversation-manager:tui-sessions:${host}` });
-        const scope = currentScope;
-        void (async () => {
-          const client = await getConversationsClient();
-          if (scope.disposed) return;
-          const sessions = remote(conversationsContract.tui.sessions, client.tui.sessions, {
-            scope,
-            lingerMs: 15_000,
-          });
-          const member = sessions({ host, projectId: this.projectId });
-          observe(
-            member.states.list,
-            (snapshot) => this.handleTuiSessionListChanged(snapshot.value ?? {}),
-            { scope }
-          );
-        })();
+        const computer = pairedComputerOf(this.projectId);
+        stop = watch({ computer, host, projectId: this.projectId }, listener);
       },
       { fireImmediately: true }
     );
     return () => {
       disposeReaction();
-      void currentScope?.dispose();
+      stop?.();
     };
+  }
+
+  private listenToTuiSessionState(): () => void {
+    return this.watchHostSessions(watchTuiSessions, (list) =>
+      this.handleTuiSessionListChanged(list)
+    );
   }
 
   private handleTuiSessionListChanged(list: TuiSessionList): void {
@@ -259,37 +312,9 @@ export class ConversationManagerStore implements Disposable {
   }
 
   private listenToAcpSessionState(): () => void {
-    if (typeof window === 'undefined') return () => {};
-    let currentScope: ReturnType<typeof createScope> | undefined;
-    const disposeReaction = reaction(
-      () => ({ host: this.sessionHost(), accessKind: this.hostAccess?.state.kind }),
-      ({ host, accessKind }) => {
-        void currentScope?.dispose();
-        currentScope = undefined;
-        if (accessKind !== undefined && accessKind !== 'ready') return;
-        currentScope = createScope({ label: `conversation-manager:acp-sessions:${host}` });
-        const scope = currentScope;
-        void (async () => {
-          const client = await getConversationsClient();
-          if (scope.disposed) return;
-          const sessions = remote(conversationsContract.acp.sessions, client.acp.sessions, {
-            scope,
-            lingerMs: 15_000,
-          });
-          const member = sessions({ host, projectId: this.projectId });
-          observe(
-            member.states.list,
-            (snapshot) => this.handleAcpSessionListChanged(snapshot.value ?? {}),
-            { scope }
-          );
-        })();
-      },
-      { fireImmediately: true }
+    return this.watchHostSessions(watchAcpSessions, (list) =>
+      this.handleAcpSessionListChanged(list)
     );
-    return () => {
-      disposeReaction();
-      void currentScope?.dispose();
-    };
   }
 
   private handleAcpSessionListChanged(list: Record<string, SessionSummary>): void {

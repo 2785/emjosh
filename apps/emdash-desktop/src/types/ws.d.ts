@@ -14,7 +14,11 @@ declare module 'ws' {
   }
 
   export class WebSocketServer {
-    constructor(options: { noServer: true; maxPayload?: number });
+    constructor(options: {
+      noServer: true;
+      maxPayload?: number;
+      perMessageDeflate?: { threshold?: number };
+    });
     readonly clients: Set<WebSocket>;
     handleUpgrade(
       request: IncomingMessage,

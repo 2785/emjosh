@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { app } from 'electron';
 import iconFile from '@/assets/images/emjosh/emjosh.png?asset';
 import { PRODUCT_NAME } from '@core/primitives/app-identity/api/app-identity';
-import { serveDesktopWire } from '@main/gateway/desktop-wire';
+import { serveDesktopWire, serveFederatedWire } from '@main/gateway/desktop-wire';
 import { getPeerHostsStore } from '@main/host/peers';
 import { log } from '@main/lib/logger';
 import { createTransferPolicy } from '@main/remote-control/peer-files';
@@ -19,7 +19,8 @@ export function getRemoteControlService(): RemoteControlService {
     rendererRoot: join(app.getAppPath(), 'out', 'renderer'),
     iconFile,
     productName: PRODUCT_NAME,
-    serveWire: serveDesktopWire,
+    serveWire: (transport, client) =>
+      client === 'browser' ? serveFederatedWire(transport) : serveDesktopWire(transport),
     version: app.getVersion(),
     transfers: createTransferPolicy({ home: homedir(), tmp: tmpdir() }),
     computerName: async () =>
