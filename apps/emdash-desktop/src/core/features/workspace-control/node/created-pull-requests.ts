@@ -1,9 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-/** Commands whose output names the MR they opened. */
-const createCommand = /\b(glab\s+mr\s+create|gh\s+pr\s+create|merge_request\.create)\b/;
-const pullRequestUrl = /https:\/\/[^\s"'<>)\]]+?\/(?:-\/merge_requests|pull)\/\d+(?![\w/])/g;
+/** Heredoc bodies and quoted strings: text a command carries, not commands it runs. */
+const quoted = /<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2\b|'[^']*'|"(?:\\[\s\S]|[^"\\])*"/g;
+/** A command that opens an MR: at the start of a line or of a step in a chain. */
+const createCommand =
+  /(?:^|[;&|(])\s*(?:env\s+(?:-u\s+\S+\s+)*|\w+=\S*\s+)*(?:(?:glab\s+mr|gh\s+pr)\s+create\b|git\s+push\b[^\n;&|]*merge_request\.create)/m;
+/** The create commands print the new MR's URL on a line of its own. */
+const pullRequestUrl = /^\s*(?:remote:\s*)?(https:\/\/\S+?\/(?:-\/merge_requests|pull)\/\d+)\s*$/gm;
 
 /** The MRs opened by commands in a chat's history (the ACP runtime's history cache). */
 export function createdPullRequestUrls(history: unknown): string[] {
@@ -13,9 +17,10 @@ export function createdPullRequestUrls(history: unknown): string[] {
     if (!value || typeof value !== 'object') return;
     const item = value as Record<string, unknown>;
     if (item.kind === 'execute-tool-call') {
-      if (typeof item.command === 'string' && createCommand.test(item.command)) {
-        for (const url of String(item.outputText ?? '').match(pullRequestUrl) ?? []) {
-          found.add(url);
+      const command = typeof item.command === 'string' ? item.command.replace(quoted, '""') : '';
+      if (createCommand.test(command)) {
+        for (const [, url] of String(item.outputText ?? '').matchAll(pullRequestUrl)) {
+          found.add(url!);
         }
       }
       return;

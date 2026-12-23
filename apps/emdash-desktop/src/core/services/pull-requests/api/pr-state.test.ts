@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { prName, prState, type PrStateInput } from './pr-state';
+import { prName, prState, prsToShow, type PrStateInput } from './pr-state';
 
 const pr = (over: Partial<PrStateInput> = {}): PrStateInput => ({
   status: 'open',
@@ -38,5 +38,24 @@ describe('prName', () => {
     expect(prName({ url: 'https://github.com/o/emjosh/pull/7', identifier: '#7' })).toBe(
       'emjosh#7'
     );
+  });
+});
+
+describe('prsToShow', () => {
+  const make = (status: 'open' | 'merged' | 'closed', day: number) => ({
+    status,
+    createdAt: `2026-01-0${day}`,
+  });
+
+  it('shows every open request and hides finished ones', () => {
+    const prs = [make('merged', 1), make('open', 2), make('closed', 3), make('open', 4)];
+    expect(prsToShow(prs)).toEqual([prs[1], prs[3]]);
+  });
+
+  it('shows only the newest merged one once nothing is open, over a newer closed one', () => {
+    const prs = [make('merged', 1), make('merged', 2), make('closed', 3)];
+    expect(prsToShow(prs)).toEqual([prs[1]]);
+    expect(prsToShow([make('closed', 1)])).toEqual([make('closed', 1)]);
+    expect(prsToShow([])).toEqual([]);
   });
 });

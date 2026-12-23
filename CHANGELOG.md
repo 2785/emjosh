@@ -3,6 +3,13 @@
 Changes Emjosh makes on top of [Emdash](https://github.com/generalaction/emdash), by release.
 Upstream Emdash changes are not listed.
 
+## 0.1.61 — unreleased
+
+- The sidebar and overview show a workspace's open MRs, or just the newest merged one when none
+  are open. They showed every MR it ever had.
+- A workspace no longer picks up MRs from commands that only mention creating one, such as a
+  search. Existing links are rebuilt from the chat history.
+
 ## 0.1.60 — unreleased
 
 - Each workspace's MRs show as icons with their state; hover for the name (`api!12`), click to
