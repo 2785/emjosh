@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { AgentBrowserPort } from '@core/features/browser/api/agent-browser';
 import { initiativeMessageKinds } from '@core/features/initiatives/api/contract';
 import { MAX_LABEL_LENGTH } from '@core/features/initiatives/api/labels';
+import { changeKindSchema } from '@core/primitives/event-sources/api/protocol';
 import type { ControlCaller, WorkspaceControlService } from './workspace-control-service';
 import { getWorkspaceSearch } from './workspace-search-registry';
 
@@ -37,7 +38,7 @@ export const CONTROL_MCP_INSTRUCTIONS = `You are running in an Emjosh workspace:
   - Don't do a workspace's work on its branch. If one seems stuck or silent, check list_workspaces (agent status) and read_messages, message it, and ask the user before taking over its work.
 - If you are a member of an initiative (current_workspace shows one and you are not its lead), do your part, and post_message to the lead (toWorkspaceId) when you finish (kind done, with what you checked), get blocked (kind blocked), or need a decision (kind decision); only those wake the lead. Mark anything else kind fyi, which the lead reads when it wants. Don't acknowledge broadcasts, and don't reply unless something changed or you were asked. You receive messages addressed to you, the user's posts, and the lead's broadcasts; subscribe to more only if your work needs other workspaces' updates. Check read_messages before ending a turn so instructions sent mid-turn aren't missed.
 - Unless you lead an initiative, keep work that belongs in this repository here; don't create workspaces for it.
-- Waiting on something outside this chat (CI pipelines, deploys, reviews, another workspace): nothing tells you when it finishes, and once your turn ends nobody is watching it. Run a background shell loop that checks every 30 to 60 seconds and exits when it is done or after a time limit (about 45 minutes), so its exit is what wakes you, for example \`until <check>; do sleep 30; done\`. Don't end your turn to wait, and don't schedule long or repeated wakeups to poll: each one re-reads the whole conversation.
+- Waiting on something outside this chat (CI pipelines, deploys, reviews, another workspace): nothing tells you when it finishes, and once your turn ends nobody is watching it. Run a background shell loop that checks every 30 to 60 seconds and exits when it is done or after a time limit (about 45 minutes), so its exit is what wakes you, for example \`until <check>; do sleep 30; done\`. For a merge or pull request, call watch_pull_request first: if it answers delivering true, its events are typed into your chat, so just end your turn. Otherwise don't end your turn to wait, and don't schedule long or repeated wakeups to poll: each one re-reads the whole conversation.
 - The user may have other computers running Emjosh, paired over Tailscale: list_computers, list_remote_workspaces and send_to_remote_workspace reach their workspaces (a reply goes back the same way), and send_file_to_computer / fetch_file_from_computer copy files like scp. Name the computer whenever you mention a remote workspace to the user.
 - What the user does in a workspace's chat from the app has dedicated tools: workspace_settings and update_workspace_settings (model, effort, permission mode), send_to_workspace, stop_workspace, add_workspace_agent and pin_workspaces. Everything else the user can do in the app is reachable through the app API.
 - Anything else the Emjosh app can do (its settings, automations, MCP servers, skills, prompt library, project settings, conversations, terminals, pull requests, and so on) is reachable through the app API: find operations with app_api_list, read their input with app_api_describe, then app_api_call or app_api_read. Use the dedicated tools above where one fits. Confirm with the user before anything destructive (deleting projects, workspaces, conversations, files or automations) they did not explicitly ask for.
@@ -675,6 +676,38 @@ export function buildControlMcpServer(
       },
     },
     async (input) => json(await service.updateWorkspaceSettings(caller, input))
+  );
+
+  server.registerTool(
+    'watch_pull_request',
+    {
+      description:
+        'Have events on a merge or pull request (a failed pipeline, a comment, changes ' +
+        'requested, merged, closed) typed into your chat as they happen, instead of polling ' +
+        'for them. Requests you open with glab mr create or gh pr create are watched already. ' +
+        'Events only arrive when the user has an event source running: if the result says ' +
+        'delivering false, poll as before.',
+      inputSchema: {
+        url: z.string().describe('Web URL of the merge or pull request.'),
+        on: z
+          .array(changeKindSchema)
+          .min(1)
+          .optional()
+          .describe('Which events; by default everything but approved and pipeline_passed.'),
+        ignoreActors: z.array(z.string()).optional().describe('Usernames to ignore.'),
+        workspaceId: z.string().optional().describe('Another workspace to watch for.'),
+      },
+    },
+    async (input) => json(await service.watchPullRequest(caller, input))
+  );
+
+  server.registerTool(
+    'unwatch_pull_request',
+    {
+      description: 'Stop events on a merge or pull request reaching a chat.',
+      inputSchema: { url: z.string(), workspaceId: z.string().optional() },
+    },
+    async (input) => json(await service.unwatchPullRequest(caller, input))
   );
 
   server.registerTool(

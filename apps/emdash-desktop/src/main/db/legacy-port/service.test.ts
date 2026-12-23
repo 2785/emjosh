@@ -87,7 +87,8 @@ function createAppDb(): Database.Database {
       deleted_at TEXT,
       initiative_id TEXT,
       initiative_label TEXT,
-      linked_pull_request_urls TEXT
+      linked_pull_request_urls TEXT,
+      pr_watches TEXT
     );
 
     CREATE TABLE workspaces (

@@ -15,6 +15,8 @@ import {
   repositoryInputSchema,
   repositoryListInputSchema,
   syncStateKeySchema,
+  reportedPullRequestSchema,
+  externalCoverageSchema,
   syncStateSchema,
   refreshPullRequestInputSchema,
   refreshRepositoryInputSchema,
@@ -56,6 +58,18 @@ export const pullRequestsContract = defineContract({
   getPullRequestByUrl: fallible({
     input: pullRequestUrlInputSchema,
     data: z.object({ pr: pullRequestSchema.nullable() }),
+    error: pullRequestErrorSchema,
+  }),
+  /** Stores a request's state without fetching it. */
+  applyReported: fallible({
+    input: reportedPullRequestSchema,
+    data: z.void(),
+    error: pullRequestErrorSchema,
+  }),
+  /** Repositories under these URL prefixes are kept current from outside, so aren't polled. */
+  setExternalCoverage: fallible({
+    input: externalCoverageSchema,
+    data: z.void(),
     error: pullRequestErrorSchema,
   }),
   registerRepository: fallible({

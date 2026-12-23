@@ -32,6 +32,8 @@ export function createPullRequestsWireController(
         input.headRefName
       ),
     getPullRequestByUrl: (input) => service.getPullRequestByUrl(input.repositoryUrl, input.url),
+    applyReported: (input) => service.applyReported(input),
+    setExternalCoverage: (input) => service.setExternalCoverage(input.prefixes),
     registerRepository: (input) => service.registerRepository(input.repositoryUrl),
     unregisterRepository: (input, meta) =>
       service.runOperation('unregister-repository', meta.signal, () =>

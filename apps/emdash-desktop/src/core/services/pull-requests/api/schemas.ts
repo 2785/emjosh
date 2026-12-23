@@ -126,6 +126,26 @@ export const syncStateSchema = z.object({
 
 export const syncStateKeySchema = repositoryInputSchema;
 
+/** A request's state as reported from outside, so it needn't be fetched. */
+export const reportedPullRequestSchema = z.object({
+  url: z.string(),
+  at: z.string(),
+  state: z.object({
+    status: z.enum(['open', 'merged', 'closed']),
+    draft: z.boolean(),
+    title: z.string(),
+    sourceBranch: z.string(),
+    targetBranch: z.string(),
+    author: z.string().nullable(),
+    checks: z.enum(['passing', 'failing', 'running']).nullable(),
+    review: z.enum(['approved', 'changes_requested', 'required']).nullable(),
+    conflicts: z.boolean().nullable(),
+  }),
+});
+export type ReportedPullRequest = z.infer<typeof reportedPullRequestSchema>;
+
+export const externalCoverageSchema = z.object({ prefixes: z.array(z.string()) });
+
 export type PullRequestFilters = z.infer<typeof pullRequestFiltersSchema>;
 export type PullRequestSort = z.infer<typeof pullRequestSortSchema>;
 export type ListPullRequestsInput = z.infer<typeof listPullRequestsInputSchema>;

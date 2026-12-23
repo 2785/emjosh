@@ -32,7 +32,8 @@ import {
   type PullRequestFilterOptions,
   type SyncState,
   type PullRequestDetails,
-  type RefreshRepositoryInput,
+  type ReportedPullRequest,
+  RefreshRepositoryInput,
   type RefreshPullRequestInput,
 } from '../api';
 import type { PullRequestError } from '../api/errors';
@@ -96,6 +97,7 @@ export class PullRequestService {
   >();
   private readonly engine: PullRequestEngine;
   private readonly details = new Map<string, DetailEntry>();
+  private externalPrefixes: readonly string[] = [];
 
   constructor(private readonly options: PullRequestServiceOptions) {
     this.syncStateCells = family<SyncStateKey, Cell<SyncState>>(
@@ -115,6 +117,63 @@ export class PullRequestService {
       }, options.incrementalIntervalMs);
       options.scope.add(() => clearInterval(interval));
     }
+  }
+
+  setExternalCoverage(prefixes: readonly string[]): Result<void, PullRequestError> {
+    this.externalPrefixes = prefixes.map((prefix) => prefix.toLowerCase().replace(/\/*$/, '/'));
+    return ok();
+  }
+
+  private isCoveredExternally(repositoryUrl: string): boolean {
+    const url = `${repositoryUrl.toLowerCase()}/`;
+    return this.externalPrefixes.some((prefix) => url.startsWith(prefix));
+  }
+
+  /** Stores what an event source reports; see `applyReported` in the contract. */
+  applyReported({ url, at, state }: ReportedPullRequest): Result<void, PullRequestError> {
+    const match = /^(.*?)\/(-\/merge_requests|pull)\/(\d+)$/.exec(url);
+    const repositoryUrl = match && normalizeRepositoryUrl(match[1]!);
+    if (!match || !repositoryUrl) return err({ type: 'invalid_repository', input: url });
+    const gitlab = match[2] !== 'pull';
+    const previous = this.options.store.getPullRequestByUrl(url);
+    const time = Date.parse(at);
+    // A replayed or late event mustn't undo something newer.
+    if (previous && Date.parse(previous.updatedAt) > time) return ok();
+    this.options.store.registerRepository(repositoryUrl);
+    this.options.store.savePullRequest({
+      url,
+      provider: gitlab ? 'gitlab' : 'github',
+      repositoryUrl,
+      baseRefOid: '',
+      headRepositoryUrl: repositoryUrl,
+      headRefOid: '',
+      identifier: `${gitlab ? '!' : '#'}${match[3]}`,
+      description: null,
+      additions: null,
+      deletions: null,
+      changedFiles: null,
+      commitCount: null,
+      mergeStateStatus: null,
+      createdAt: at,
+      author: null,
+      labels: [],
+      assignees: [],
+      checks: [],
+      ...previous,
+      title: state.title,
+      status: state.status,
+      isDraft: state.draft,
+      headRefName: state.sourceBranch,
+      baseRefName: state.targetBranch,
+      mergeableStatus:
+        state.conflicts === null ? null : state.conflicts ? 'CONFLICTING' : 'MERGEABLE',
+      reviewDecision: state.review && REVIEW_DECISIONS[state.review],
+      checkSummary: state.checks && CHECK_SUMMARIES[state.checks],
+      updatedAt: at,
+      metadataFetchedAt: Date.now(),
+    });
+    this.notifyCacheChanged(repositoryUrl);
+    return ok();
   }
 
   private repositoryEntry(repositoryUrl: string): RepositoryEntry {
@@ -520,6 +579,7 @@ export class PullRequestService {
     const entry = this.repositoryEntry(normalized);
     if (!entry.active) entry.history.pending = true;
     entry.active = true;
+    if (this.isCoveredExternally(normalized)) return ok();
     void this.refreshRepositoryResources(
       { repositoryUrl: normalized, policy: 'if-stale' },
       Date.now() - FRESHNESS_MS + 1,
@@ -1026,17 +1086,27 @@ export class PullRequestService {
       }
     }
     await Promise.all(
-      [...repositories].map((repositoryUrl) =>
-        this.refreshRepositoryResources(
-          { repositoryUrl, policy: 'if-stale' },
-          Date.now(),
-          requestPriorities.background,
-          this.repositoryEntry(repositoryUrl).active
+      [...repositories]
+        .filter((url) => !this.isCoveredExternally(url))
+        .map((repositoryUrl) =>
+          this.refreshRepositoryResources(
+            { repositoryUrl, policy: 'if-stale' },
+            Date.now(),
+            requestPriorities.background,
+            this.repositoryEntry(repositoryUrl).active
+          )
         )
-      )
     );
   }
 }
+
+const REVIEW_DECISIONS = {
+  approved: 'APPROVED',
+  changes_requested: 'CHANGES_REQUESTED',
+  required: 'REVIEW_REQUIRED',
+} as const;
+
+const CHECK_SUMMARIES = { passing: 'SUCCESS', failing: 'FAILURE', running: 'PENDING' } as const;
 
 function idleSyncState(): SyncState {
   return { phase: 'idle', kind: null };

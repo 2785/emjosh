@@ -13,6 +13,7 @@ import {
   resumeInterruptedTurnsSettingsContribution,
 } from '@core/features/conversations/contributions/settings';
 import { filesSettingsContribution } from '@core/features/editor/contributions/settings';
+import { eventSourcesSettingsContribution } from '@core/features/event-sources/contributions/settings';
 import {
   localProjectSettingsSchemaContribution,
   projectSettingsContribution,
@@ -47,6 +48,7 @@ export const appSettingsSchemaContributions = {
   defaultAgent: defaultAgentSettingsContribution,
   agentAccounts: agentAccountsSettingsContribution,
   agentCliUpdates: agentCliUpdatesSettingsContribution,
+  eventSources: eventSourcesSettingsContribution,
   preferredConversationType: preferredConversationTypeSettingsContribution,
   followUpMode: followUpModeSettingsContribution,
   resumeInterruptedTurns: resumeInterruptedTurnsSettingsContribution,

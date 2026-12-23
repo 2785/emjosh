@@ -5,6 +5,10 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.61 — unreleased
 
+- Event sources (Settings → Integrations): a script of yours reports what happens to merge and
+  pull requests, and Emjosh stops polling the repositories it covers.
+- Workspaces can watch a request, and its failed pipelines, comments, reviews and merge are typed
+  into the agent's chat. Requests an agent opens are watched by default.
 - The sidebar and overview show a workspace's open MRs, or just the newest merged one when none
   are open. They showed every MR it ever had.
 - A workspace no longer picks up MRs from commands that only mention creating one, such as a

@@ -212,8 +212,10 @@ describe('control MCP endpoint', () => {
       'subscribe',
       'unarchive_workspaces',
       'unsubscribe',
+      'unwatch_pull_request',
       'update_workspace_settings',
       'wait_for_messages',
+      'watch_pull_request',
       'workspace_digest',
       'workspace_settings',
     ]);

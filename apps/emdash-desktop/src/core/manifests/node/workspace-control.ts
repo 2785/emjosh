@@ -14,6 +14,9 @@ import {
   sendAcpConversationPrompt,
   startAcpConversationSession,
 } from '@core/features/conversations/node/wire-controller';
+import { getEventSources, setEventSources } from '@core/features/event-sources/api/node/registry';
+import { withDefaultWatches } from '@core/features/event-sources/node/event-router';
+import { EventSourcesService } from '@core/features/event-sources/node/event-sources-service';
 import type { InitiativeMessage } from '@core/features/initiatives/api/contract';
 import { formatInitiativeDelivery } from '@core/features/initiatives/api/delivery';
 import { workspaceRef } from '@core/features/initiatives/api/labels';
@@ -209,6 +212,8 @@ export async function startWorkspaceControl(
     logger: Logger;
     /** Transcripts the workspace search looks through; without them it skips chats. */
     transcripts?: TranscriptDirs;
+    /** The environment event sources run in; without it they don't run. */
+    eventSourceEnv?: () => Promise<NodeJS.ProcessEnv>;
     /** One tool-less run of a cheap model, for workspace search questions. */
     runSearchModel?(input: {
       system: string;
@@ -423,6 +428,19 @@ export async function startWorkspaceControl(
   };
 
   const deps: WorkspaceControlDeps = {
+    pullRequestWatches: {
+      async get(taskId) {
+        const found = (await taskService.pullRequestSubscriptions()).find(
+          (row) => row.taskId === taskId
+        );
+        return found?.watches ?? [];
+      },
+      async set(taskId, watches) {
+        await taskService.setPrWatches(taskId, watches);
+        getEventSources()?.watchesChanged();
+      },
+      delivering: () => getEventSources()?.delivering() ?? false,
+    },
     async addProject({ path, name }) {
       const created = await projectOperations.createProject({ type: 'local', name, path });
       if (!created.success) throw failure(created.error);
@@ -1040,7 +1058,14 @@ export async function startWorkspaceControl(
       .then((chats) =>
         recordCreatedPullRequests(chats, {
           historyDir,
-          link: (id, urls) => taskService.linkPullRequests(id, urls),
+          async link(id, urls) {
+            const added = await taskService.linkPullRequests(id, urls);
+            if (added.length > 0) {
+              const watches = await deps.pullRequestWatches!.get(id);
+              await deps.pullRequestWatches!.set(id, withDefaultWatches(watches, added));
+            }
+            return added;
+          },
           async fetch({ repositoryUrl, number }) {
             await extras.pullRequests.registerRepository({ repositoryUrl });
             await extras.pullRequests.refreshPullRequest({
@@ -1054,6 +1079,43 @@ export async function startWorkspaceControl(
       .catch((error: unknown) => log.warn('Linking created pull requests failed', { error }));
   }
   recordPullRequests();
+
+  /** Every request an open workspace has or watches: linked, watched, or its branch's. */
+  async function watchedUrls(): Promise<string[]> {
+    const urls = new Set(
+      (await taskService.pullRequestSubscriptions()).flatMap((row) => [
+        ...row.linked,
+        ...row.watches.map((watch) => watch.url),
+      ])
+    );
+    for (const workspace of await deps.listWorkspaces({ includeArchived: false })) {
+      if (!workspace.branch) continue;
+      for (const pr of await branchPullRequests(workspace.projectId, workspace.branch)) {
+        if (pr.status === 'open') urls.add(pr.url);
+      }
+    }
+    return [...urls];
+  }
+  const eventSources = extras.eventSourceEnv
+    ? new EventSourcesService({
+        configured: async () => (await appSettings.get('eventSources')).sources,
+        env: extras.eventSourceEnv,
+        nodePath: process.execPath,
+        log,
+        watchedUrls,
+        setCoverage: (prefixes) => extras.pullRequests.setExternalCoverage({ prefixes }),
+        async apply(url, at, state) {
+          const applied = await extras.pullRequests.applyReported({ url, at, state });
+          if (!applied.success) throw failure(applied.error);
+        },
+        watching: () => taskService.pullRequestSubscriptions(),
+        setWatches: (taskId, watches) => deps.pullRequestWatches!.set(taskId, watches),
+        async steer(taskId, message) {
+          await deps.conversations?.send(taskId, { message, placement: 'auto' });
+        },
+      })
+    : null;
+  setEventSources(eventSources);
   const stopStatusChecks = extras.onAgentEvent?.((event) => {
     if (event.type === 'error') service.cancelSelfArchive(event.taskId);
     if (event.type !== 'stop') return;
@@ -1079,6 +1141,8 @@ export async function startWorkspaceControl(
     service,
     async close() {
       setWorkspaceSearch(null);
+      setEventSources(null);
+      eventSources?.dispose();
       stopDelivery();
       coalescer.dispose();
       stopEvents?.();

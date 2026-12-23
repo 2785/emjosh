@@ -19,6 +19,7 @@ function makeTaskRow(values: Partial<TaskRow>): TaskRow {
     taskBranch: values.taskBranch ?? null,
     linkedIssue: values.linkedIssue ?? null,
     linkedPullRequestUrls: values.linkedPullRequestUrls ?? null,
+    prWatches: values.prWatches ?? null,
     archivedAt: values.archivedAt ?? null,
     deletedAt: values.deletedAt ?? null,
     createdAt: values.createdAt ?? '2026-05-28 12:00:00',
