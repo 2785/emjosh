@@ -20,8 +20,8 @@ export const followUpModeSettingsContribution = defineSettingsContribution({
 });
 
 /**
- * Whether chat conversations whose agent was mid-turn when the app quit, restarted, or crashed
- * get an automatic "keep going" message once the app is back.
+ * Whether chat conversations whose agent was mid-turn or waiting on a background task when the
+ * app quit, restarted, or crashed get an automatic "keep going" message once the app is back.
  */
 export const resumeInterruptedTurnsSettingsContribution = defineSettingsContribution({
   key: 'resumeInterruptedTurns',

@@ -14,7 +14,7 @@ export const ResumeInterruptedTurnsRow: React.FC = () => {
   return (
     <SettingRow
       title={title}
-      description={`When ${PRODUCT_NAME} quits, restarts, or crashes while a chat agent is working, send it an automatic message to keep going once ${PRODUCT_NAME} is back. Applies to local chat conversations.`}
+      description={`When ${PRODUCT_NAME} quits, restarts, or crashes while a chat agent is working or waiting on a background task, send it an automatic message to keep going once ${PRODUCT_NAME} is back. Applies to local chat conversations.`}
       control={
         <>
           <ResetToDefaultButton

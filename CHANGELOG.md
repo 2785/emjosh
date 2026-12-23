@@ -5,6 +5,8 @@ Upstream Emdash changes are not listed.
 
 ## 0.1.61 — unreleased
 
+- After a restart, agents that were waiting on a background task are told to start it again, as
+  agents that were mid-turn are told to keep going.
 - Event sources (Settings → Integrations): a script of yours reports what happens to merge and
   pull requests, and Emjosh stops polling the repositories it covers.
 - Workspaces can watch a request, and its failed pipelines, comments, reviews and merge are typed
