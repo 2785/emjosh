@@ -50,6 +50,37 @@ describe('createdPullRequestUrls', () => {
 
     expect(createdPullRequestUrls(history)).toEqual([]);
   });
+
+  it('ignores a create command that is only text, such as a search for one', () => {
+    const url = 'https://gitlab.com/acme/api/-/merge_requests/4';
+    const history = [
+      run("grep -rn 'glab mr create|merge_requests/4' history", url),
+      run('python3 -c "\nsearch(\'x\')\nglab mr create"', url),
+      run("cat > notes <<'EOF'\nglab mr create\nEOF", url),
+      run('echo glab mr create', url),
+      run('glab mr create --fill', `see ${url} for context`),
+    ];
+
+    expect(createdPullRequestUrls(history)).toEqual([]);
+  });
+
+  it('finds creates run with an env prefix, a heredoc description or a push option', () => {
+    const history = [
+      run(
+        "env -u GITHUB_TOKEN gh pr create --body \"$(cat <<'EOF'\nit's done\nEOF\n)\"",
+        'https://github.com/acme/ui/pull/3\n'
+      ),
+      run(
+        'git push -o merge_request.create origin HEAD',
+        'remote:   https://gitlab.com/acme/api/-/merge_requests/5        \n'
+      ),
+    ];
+
+    expect(createdPullRequestUrls(history)).toEqual([
+      'https://github.com/acme/ui/pull/3',
+      'https://gitlab.com/acme/api/-/merge_requests/5',
+    ]);
+  });
 });
 
 describe('recordCreatedPullRequests', () => {
@@ -60,7 +91,7 @@ describe('recordCreatedPullRequests', () => {
       JSON.stringify([
         run(
           'glab mr create',
-          'https://gitlab.com/acme/a/-/merge_requests/1 https://gitlab.com/acme/b/-/merge_requests/2'
+          'https://gitlab.com/acme/a/-/merge_requests/1\nhttps://gitlab.com/acme/b/-/merge_requests/2'
         ),
       ])
     );

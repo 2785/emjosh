@@ -316,5 +316,11 @@
     "tag": "0052_calm_scorpion",
     "when": 1797972531937,
     "hash": "3104e2d6db10dd19960abca1e0eb0bd48be67e58617388798af85a1a28a833ee"
+  },
+  {
+    "idx": 53,
+    "tag": "0053_rescan_linked_pull_requests",
+    "when": 1798044964773,
+    "hash": "80712544bea8a7dec060cadfbd70110ffc4b194ce1fc70d3d40d08adc43ccc7b"
   }
 ]

@@ -35,3 +35,17 @@ export function prName(pr: Pick<PullRequest, 'url' | 'identifier'>): string {
   const number = pr.identifier?.replace(/^[#!]/, '') ?? '';
   return `${repository.slice(repository.lastIndexOf('/') + 1)}${gitlab ? '!' : '#'}${number}`;
 }
+
+/**
+ * The requests worth an icon where there's only room for a few: every open one, otherwise just
+ * the newest merged (or, with none merged, closed) one.
+ */
+export function prsToShow<T extends Pick<PullRequest, 'status' | 'createdAt'>>(
+  pullRequests: readonly T[]
+): T[] {
+  const open = pullRequests.filter((pr) => pr.status === 'open');
+  if (open.length > 0) return open;
+  const newestFirst = [...pullRequests].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const shown = newestFirst.find((pr) => pr.status === 'merged') ?? newestFirst[0];
+  return shown ? [shown] : [];
+}

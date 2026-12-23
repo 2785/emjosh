@@ -11,7 +11,11 @@ export type OverviewAgentStatus =
   | 'error'
   | 'completed';
 
-export type OverviewPullRequest = PrStateInput & { url: string; identifier: string | null };
+export type OverviewPullRequest = PrStateInput & {
+  url: string;
+  identifier: string | null;
+  createdAt: string;
+};
 
 export type OverviewEntry = {
   taskId: string;

@@ -18,6 +18,7 @@ import { overviewParkedMemento } from '@core/features/workbench/contributions/me
 import { useMemento } from '@core/primitives/mementos/react';
 import { cn } from '@core/primitives/styling/browser/cn';
 import { registeredTaskData } from '@core/primitives/task-state/browser/task-state';
+import { prsToShow } from '@root/src/core/services/pull-requests/api/pr-state';
 import { PrIcon } from '@root/src/core/services/pull-requests/browser/components/pr-icon';
 import { peerHostOf } from '../sidebar/sidebar-store';
 import { SidebarTaskAccountDots } from '../sidebar/task-account-dots';
@@ -62,6 +63,7 @@ function collectEntries(): { entries: OverviewEntry[]; stores: Map<string, TaskS
           (pr): OverviewPullRequest => ({
             url: pr.url,
             identifier: pr.identifier,
+            createdAt: pr.createdAt,
             status: pr.status,
             isDraft: pr.isDraft,
             checkSummary: pr.checkSummary,
@@ -150,7 +152,7 @@ function Card({
             <span className="text-red-400">−{entry.lines.deleted}</span>
           </span>
         )}
-        {entry.prs.map((pr) => (
+        {prsToShow(entry.prs).map((pr) => (
           <PrIcon key={pr.url} pr={pr} />
         ))}
       </span>

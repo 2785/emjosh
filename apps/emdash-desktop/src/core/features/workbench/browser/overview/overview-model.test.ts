@@ -9,6 +9,7 @@ import {
 const pr = (over: Partial<OverviewPullRequest> = {}): OverviewPullRequest => ({
   url: 'https://example.test/pr/1',
   identifier: '#1',
+  createdAt: '2026-01-01',
   status: 'open',
   isDraft: false,
   checkSummary: 'PENDING',
