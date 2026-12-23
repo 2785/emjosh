@@ -38,6 +38,7 @@ import { tryAcquireWorkspaceRuntime } from '@core/features/workspaces/api/node/r
 import { deriveBranchName } from '@core/features/workspaces/api/node/workspace-branch';
 import type { TaskProviderOpts } from '@core/features/workspaces/api/node/workspace-factory';
 import type { WorkspaceIdentityService } from '@core/features/workspaces/api/node/workspace-identity-service';
+import type { PrWatch } from '@core/primitives/event-sources/api/protocol';
 import { HookCore, type Hookable } from '@core/primitives/hooks/api/hookable';
 import type { LinkedIssue } from '@core/primitives/linked-issues/api';
 import type {
@@ -631,6 +632,28 @@ export class TaskService implements Hookable<TaskLifecycleHooks> {
       .where(eq(tasks.id, taskId));
     appDbPokes.tasks.poke({ projectId: row.projectId, taskId });
     return added;
+  }
+
+  /** Each open task's request watches and linked requests. */
+  async pullRequestSubscriptions(): Promise<
+    { taskId: string; watches: PrWatch[]; linked: string[] }[]
+  > {
+    const rows = await this.dependencies.db
+      .select({ id: tasks.id, watches: tasks.prWatches, linked: tasks.linkedPullRequestUrls })
+      .from(tasks)
+      .where(and(isNull(tasks.archivedAt), isNull(tasks.deletedAt)));
+    return rows.map((row) => ({
+      taskId: row.id,
+      watches: row.watches ?? [],
+      linked: row.linked ?? [],
+    }));
+  }
+
+  async setPrWatches(taskId: string, watches: PrWatch[]): Promise<void> {
+    await this.dependencies.db
+      .update(tasks)
+      .set({ prWatches: watches })
+      .where(eq(tasks.id, taskId));
   }
 
   async convertAutomationTask(taskId: string): Promise<Task | null> {

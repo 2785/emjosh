@@ -14,6 +14,12 @@ import {
   workspaceRef,
 } from '@core/features/initiatives/api/labels';
 import { ensureUniqueTaskDisplayName, isRandomTaskName } from '@core/features/tasks/api/task-names';
+import {
+  DEFAULT_WATCH_KINDS,
+  prWatchSchema,
+  type ChangeKind,
+  type PrWatch,
+} from '@core/primitives/event-sources/api/protocol';
 import type { AppApi } from './app-api';
 import type { PromptPlacement, WorkspaceConversations } from './workspace-conversations';
 import { buildDigest, type DigestFacts } from './workspace-digest';
@@ -283,6 +289,11 @@ export type WorkspaceControlDeps = {
   /** Every review found for a branch, across the project's repositories and providers. */
   reviewsForBranch?(projectId: string, branch: string): Promise<ControlReview[]>;
   pullRequestForBranch(projectId: string, branch: string): Promise<ControlPullRequest | null>;
+  pullRequestWatches?: {
+    get(workspaceId: string): Promise<PrWatch[]>;
+    set(workspaceId: string, watches: PrWatch[]): Promise<void>;
+    delivering(): boolean;
+  };
   /** `options`: the conversation's own session settings, such as its permission mode. */
   /** Whether the user pinned the workspace, and what each of its conversations is doing. */
   workspaceActivity?(taskId: string): Promise<WorkspaceActivity>;
@@ -1524,6 +1535,44 @@ export class WorkspaceControlService {
     const id = workspaceId ?? callerTask;
     if (!id) throw new Error('Pass a workspaceId: this caller is not in a workspace.');
     return { workspace: await this.requireWorkspace(id), isSelf: id === callerTask };
+  }
+
+  /** Which of a request's events reach a workspace's agent; `on` left out means the defaults. */
+  async watchPullRequest(
+    caller: ControlCaller,
+    input: { url: string; on?: ChangeKind[]; ignoreActors?: string[]; workspaceId?: string }
+  ) {
+    const { workspace } = await this.targetWorkspace(caller, input.workspaceId);
+    this.assertNotArchived(workspace);
+    const watch = prWatchSchema.parse({
+      url: input.url,
+      on: input.on ?? [...DEFAULT_WATCH_KINDS],
+      ...(input.ignoreActors && { ignoreActors: input.ignoreActors }),
+    });
+    return this.changeWatches(workspace.id, (watches) => [
+      ...watches.filter((candidate) => candidate.url !== watch.url),
+      watch,
+    ]);
+  }
+
+  async unwatchPullRequest(caller: ControlCaller, input: { url: string; workspaceId?: string }) {
+    const { workspace } = await this.targetWorkspace(caller, input.workspaceId);
+    return this.changeWatches(workspace.id, (watches) =>
+      watches.filter((candidate) => candidate.url !== input.url)
+    );
+  }
+
+  private async changeWatches(workspaceId: string, change: (watches: PrWatch[]) => PrWatch[]) {
+    const port = this.deps.pullRequestWatches;
+    if (!port) throw new Error('Request events are not available.');
+    const watches = change(await port.get(workspaceId));
+    await port.set(workspaceId, watches);
+    return {
+      workspaceId,
+      watches,
+      /** False when no event source is running, so nothing will arrive. */
+      delivering: port.delivering(),
+    };
   }
 
   /** Model, effort and permission mode (with the values on offer) of a workspace's agent chats. */

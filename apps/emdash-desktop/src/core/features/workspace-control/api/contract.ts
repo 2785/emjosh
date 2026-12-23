@@ -1,5 +1,6 @@
 import { defineContract, procedure } from '@emdash/wire/rpc';
 import { z } from 'zod';
+import type { EventSourceStatus } from '@core/primitives/event-sources/api/protocol';
 import type { WorkspaceAskStatus, WorkspaceSearchResult } from './workspace-search';
 
 /** How an MCP client outside the app reaches workspace control (via the stdio bridge). */
@@ -15,6 +16,7 @@ export const workspaceControlDomain = 'workspaceControl' as const;
 
 export const workspaceControlContract = defineContract({
   connection: procedure({ input: z.void(), output: z.custom<AgentConnection>() }),
+  eventSourceStatuses: procedure({ input: z.void(), output: z.custom<EventSourceStatus[]>() }),
   /** Instant metadata search over every workspace, archived ones included. */
   searchWorkspaces: procedure({
     input: z.object({ query: z.string() }),

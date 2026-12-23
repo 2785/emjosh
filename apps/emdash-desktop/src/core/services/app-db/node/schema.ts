@@ -18,6 +18,7 @@ import {
   conversationConfig,
   conversationDeletionTombstone,
 } from '@core/primitives/conversations/api';
+import type { PrWatch } from '@core/primitives/event-sources/api/protocol';
 import { linkedIssue } from '@core/primitives/linked-issues/api';
 import { providerAccountMeta } from '@core/primitives/provider-accounts/api';
 import { sshConnectionMetadata } from '@core/primitives/ssh/api';
@@ -164,6 +165,8 @@ export const tasks = sqliteTable(
     linkedIssue: versionedJsonColumn(linkedIssue)('linked_issue'),
     /** MRs the workspace's agent opened, which may be in other repositories or branches. */
     linkedPullRequestUrls: text('linked_pull_request_urls', { mode: 'json' }).$type<string[]>(),
+    /** Which request events reach the workspace's agent. */
+    prWatches: text('pr_watches', { mode: 'json' }).$type<PrWatch[]>(),
     archivedAt: text('archived_at'), // null = active, timestamp = archived
     createdAt: text('created_at')
       .notNull()

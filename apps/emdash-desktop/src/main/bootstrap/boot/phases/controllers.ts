@@ -24,8 +24,9 @@ import { serveDesktopWire } from '@main/gateway/desktop-wire';
 import { AgentBrowser } from '@main/host/browser/agent-browser';
 import { getPeerService } from '@main/host/peers';
 import { getRemoteControlService } from '@main/host/remote-control';
+import { buildExternalToolEnv } from '@main/lib/childProcessEnv';
 import { log } from '@main/lib/logger';
-import { buildLaunchedToolEnv } from '@main/lib/userEnv';
+import { buildLaunchedToolEnv, userShellEnvManager } from '@main/lib/userEnv';
 import { appScope } from '../../core/app-scope';
 import { createDesktopWireOptions } from '../wiring';
 import type { DatabaseBundle } from './database';
@@ -106,6 +107,7 @@ export async function bootControllers(
               ),
             },
             runSearchModel: createClaudeSearchModel({ env: buildLaunchedToolEnv }),
+            eventSourceEnv: async () => buildExternalToolEnv(await userShellEnvManager.current()),
           }
         );
         scope.add(() => endpoint.close());

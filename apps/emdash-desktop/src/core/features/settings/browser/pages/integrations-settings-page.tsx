@@ -1,4 +1,6 @@
 import { PageLayout } from '@emdash/ui/react/patterns';
+import { EventSourcesCard } from '@core/features/event-sources/contributions/browser/event-sources-card';
+import { IS_PERSONAL } from '@core/primitives/app-identity/api/app-identity';
 import IntegrationsCard from '../components/IntegrationsCard';
 
 export function IntegrationsSettingsPage() {
@@ -10,6 +12,7 @@ export function IntegrationsSettingsPage() {
         description="Connect external services and tools."
       />
       <IntegrationsCard />
+      {IS_PERSONAL && <EventSourcesCard />}
     </div>
   );
 }
