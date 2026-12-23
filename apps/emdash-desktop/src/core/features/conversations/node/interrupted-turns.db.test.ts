@@ -25,12 +25,12 @@ describe('interrupted chat turns', () => {
   afterEach(() => fixture.close());
 
   describe('recording at boot', () => {
-    it('records only local, linked chat conversations whose agent was working', async () => {
+    it('records only local, linked chat conversations with work the restart cut off', async () => {
       seed({ id: 'working' });
       seed({ id: 'awaiting', status: 'awaiting-input' });
       seed({ id: 'idle', status: 'idle' });
       seed({ id: 'completed', status: 'completed' });
-      // Its turn had ended; only background work was still running.
+      // Its turn had ended, but the restart stops the background task it was waiting on.
       seed({ id: 'background', status: 'background' });
       seed({ id: 'tui', type: 'pty' });
       seed({ id: 'remote', location: 'remote' });
@@ -39,7 +39,7 @@ describe('interrupted chat turns', () => {
 
       await recordInterruptedAcpTurns(db, logger);
 
-      expect(await readInterruptedTurns(db)).toEqual(['working']);
+      expect(await readInterruptedTurns(db)).toEqual(['working', 'background']);
     });
 
     it('keeps conversations recorded by an earlier boot that were not resumed yet', async () => {
@@ -61,16 +61,6 @@ describe('interrupted chat turns', () => {
 
       expect(statusOf('working')).toBe('idle');
       expect(await readInterruptedTurns(db)).toEqual(['working']);
-    });
-
-    it('clears a background-work status without recording a keep-going message', async () => {
-      seed({ id: 'background', status: 'background' });
-
-      await recordInterruptedAcpTurns(db, logger);
-      await resetStaleAcpAgentStatuses(db);
-
-      expect(statusOf('background')).toBe('idle');
-      expect(await readInterruptedTurns(db)).toEqual([]);
     });
   });
 

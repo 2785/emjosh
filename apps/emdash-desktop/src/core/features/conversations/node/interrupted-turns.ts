@@ -14,8 +14,8 @@ import { kv } from '@core/services/app-db/node/schema';
 export const INTERRUPTED_TURNS_KEY = 'interrupted-turns:pending';
 
 export const INTERRUPTED_TURN_PROMPT =
-  `[Automatic message: ${PRODUCT_NAME} restarted and interrupted your turn.] ` +
-  'Keep going where you left off.';
+  `[Automatic message: ${PRODUCT_NAME} restarted, cutting off your turn and any background tasks.] ` +
+  'Restart the background tasks you still need, then keep going where you left off.';
 
 export async function readInterruptedTurns(db: AppDb): Promise<string[]> {
   const [row] = await db
@@ -42,9 +42,9 @@ async function writeInterruptedTurns(db: AppDb, ids: readonly string[]): Promise
 }
 
 /**
- * Records the local chat conversations whose agent was still working when the app last stopped
- * (quit, Reload, update install, or crash): the persisted agent status is the live one until
- * shutdown, so a `working` row at boot is a turn the restart cut off. Runs at boot before the
+ * Records the local chat conversations whose agent was still working, or waiting on background
+ * tasks, when the app last stopped (quit, Reload, update install, or crash): the persisted agent
+ * status is the live one until shutdown, so such a row at boot is work the restart cut off. Runs at boot before the
  * stale status repair resets those rows to idle. Remote sessions keep running on their host
  * and are not recorded. Never throws: a failure only means no automatic resume.
  */
@@ -61,7 +61,7 @@ export async function recordInterruptedAcpTurns(
           liveConversations(),
           eq(conversations.type, 'acp'),
           eq(conversations.location, 'local'),
-          eq(conversations.agentStatus, 'working'),
+          inArray(conversations.agentStatus, ['working', 'background']),
           isNotNull(conversations.taskId)
         )
       );
