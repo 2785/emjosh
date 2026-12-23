@@ -9,6 +9,7 @@ import type { AgentBrowserPort } from '@core/features/browser/api/agent-browser'
 import { initiativeMessageKinds } from '@core/features/initiatives/api/contract';
 import { MAX_LABEL_LENGTH } from '@core/features/initiatives/api/labels';
 import { changeKindSchema } from '@core/primitives/event-sources/api/protocol';
+import { SCRIPT_TYPES } from '@core/primitives/event-sources/api/script-types';
 import type { ControlCaller, WorkspaceControlService } from './workspace-control-service';
 import { getWorkspaceSearch } from './workspace-search-registry';
 
@@ -676,6 +677,18 @@ export function buildControlMcpServer(
       },
     },
     async (input) => json(await service.updateWorkspaceSettings(caller, input))
+  );
+
+  server.registerTool(
+    'event_source_guide',
+    {
+      description:
+        'How to write an event source, a script that reports merge and pull request events so ' +
+        'Emjosh need not poll for them: the rules it must follow and its message types. Read ' +
+        'it before writing or changing one.',
+      inputSchema: {},
+    },
+    async () => ({ content: [{ type: 'text' as const, text: SCRIPT_TYPES }] })
   );
 
   server.registerTool(
