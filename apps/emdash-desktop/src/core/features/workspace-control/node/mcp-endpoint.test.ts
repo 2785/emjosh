@@ -183,6 +183,7 @@ describe('control MCP endpoint', () => {
       'create_initiative',
       'create_workspace',
       'current_workspace',
+      'event_source_guide',
       'fetch_file_from_computer',
       'find_workspaces',
       'handoff_summary',
