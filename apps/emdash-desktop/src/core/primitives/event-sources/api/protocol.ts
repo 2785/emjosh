@@ -12,6 +12,7 @@ export const PROTOCOL_VERSION = 1;
 export const CHANGE_KINDS = [
   'pipeline_failed',
   'pipeline_passed',
+  'pushed',
   'comment',
   'approved',
   'changes_requested',
@@ -25,6 +26,7 @@ export type ChangeKind = z.infer<typeof changeKindSchema>;
 /** What a workspace hears about unless it says otherwise. */
 export const DEFAULT_WATCH_KINDS: readonly ChangeKind[] = [
   'pipeline_failed',
+  'pushed',
   'comment',
   'changes_requested',
   'merged',

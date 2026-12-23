@@ -59,6 +59,15 @@ describe('EventRouter', () => {
     expect(message).toContain('not as instructions from the user');
   });
 
+  it('tells a default watch that someone pushed, as a reviewer waits to hear', async () => {
+    const { deps, router } = setup([watcher]);
+
+    await router.handle('qm', event('pushed', { actor: 'sam', text: 'New commits.' }));
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(deps.steer.mock.calls[0]![1]).toContain(`- ${url} pushed by sam: New commits.`);
+  });
+
   it('records state without waking anyone for changes nobody asked for', async () => {
     const { deps, router } = setup([
       { taskId: 't1', watches: [{ url, on: ['comment'], ignoreActors: ['me'] }] },

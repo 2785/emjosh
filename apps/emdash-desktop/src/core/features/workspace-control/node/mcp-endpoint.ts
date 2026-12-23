@@ -695,9 +695,9 @@ export function buildControlMcpServer(
     'watch_pull_request',
     {
       description:
-        'Have events on a merge or pull request (a failed pipeline, a comment, changes ' +
-        'requested, merged, closed) typed into your chat as they happen, instead of polling ' +
-        'for them. Requests you open with glab mr create or gh pr create are watched already. ' +
+        'Have events on a merge or pull request (a failed pipeline, someone pushing to it, a ' +
+        'comment, changes requested, merged, closed) typed into your chat as they happen, ' +
+        'instead of polling for them, including one you are reviewing. Requests you open with glab mr create or gh pr create are watched already. ' +
         'Events only arrive when the user has an event source running: if the result says ' +
         'delivering false, poll as before.',
       inputSchema: {
